@@ -18,7 +18,7 @@ Generate text using AI with support for streaming, memory, JSON output, and Open
 ## Basic Usage
 
 ```typescript
-import { createClient } from '@2dai/sdk';
+import { createClient } from '2dai-cloud-sdk';
 
 const client = createClient('2dai_pk_your_api_key');
 

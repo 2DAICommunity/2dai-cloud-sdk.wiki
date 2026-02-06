@@ -23,7 +23,7 @@ Complete code examples for common use cases.
 Generate an image with a watermark and download it.
 
 ```typescript
-import { createClient, STYLES, FORMATS } from '@2dai/sdk';
+import { createClient, STYLES, FORMATS } from '2dai-cloud-sdk';
 import fs from 'fs';
 
 const client = createClient('2dai_pk_your_api_key_here');
@@ -63,7 +63,7 @@ Tiled watermarks, copyright text, and watermark positions.
 ### Tiled Watermark (Full Coverage)
 
 ```typescript
-import { createClient } from '@2dai/sdk';
+import { createClient } from '2dai-cloud-sdk';
 import fs from 'fs';
 
 const client = createClient('2dai_pk_your_api_key_here');
@@ -87,7 +87,7 @@ tiledWatermark();
 ### Copyright Text Overlay
 
 ```typescript
-import { createClient } from '@2dai/sdk';
+import { createClient } from '2dai-cloud-sdk';
 import fs from 'fs';
 
 const client = createClient('2dai_pk_your_api_key_here');
@@ -110,7 +110,7 @@ copyrightOverlay();
 ### Combined Watermark + Copyright
 
 ```typescript
-import { createClient } from '@2dai/sdk';
+import { createClient } from '2dai-cloud-sdk';
 import fs from 'fs';
 
 const client = createClient('2dai_pk_your_api_key_here');
@@ -161,7 +161,7 @@ for (const position of positions) {
 Generate a video from an image and extract a GIF frame.
 
 ```typescript
-import { createClient, STYLES, FORMATS } from '@2dai/sdk';
+import { createClient, STYLES, FORMATS } from '2dai-cloud-sdk';
 import fs from 'fs';
 
 const client = createClient('2dai_pk_your_api_key_here');
@@ -222,7 +222,7 @@ generateVideoAndExtractFrame();
 Build a conversational AI with memory and structured JSON output.
 
 ```typescript
-import { createClient } from '@2dai/sdk';
+import { createClient } from '2dai-cloud-sdk';
 
 const client = createClient('2dai_pk_your_api_key_here');
 
@@ -272,7 +272,7 @@ chatWithMemory();
 Process multiple prompts while respecting rate limits.
 
 ```typescript
-import { createClient, STYLES } from '@2dai/sdk';
+import { createClient, STYLES } from '2dai-cloud-sdk';
 
 const client = createClient('2dai_pk_your_api_key_here');
 
@@ -326,7 +326,7 @@ batchGenerate(prompts).then(results => {
 Stream text responses in real-time using REST SSE.
 
 ```typescript
-import { createClient } from '@2dai/sdk';
+import { createClient } from '2dai-cloud-sdk';
 
 const client = createClient('2dai_pk_your_api_key_here');
 
@@ -382,7 +382,7 @@ console.log('Partial response length:', result.response.length);
 Use WebSocket for real-time generation with progress updates.
 
 ```typescript
-import { createClient } from '@2dai/sdk';
+import { createClient } from '2dai-cloud-sdk';
 import fs from 'fs';
 
 const client = createClient('2dai_pk_your_api_key_here');
@@ -513,7 +513,7 @@ streamChat();
 Analyze images using the LLM's vision capabilities.
 
 ```typescript
-import { createClient } from '@2dai/sdk';
+import { createClient } from '2dai-cloud-sdk';
 
 const client = createClient('2dai_pk_your_api_key_here');
 
@@ -552,7 +552,7 @@ analyzeImage();
 Extract text from images using LLM vision capabilities.
 
 ```typescript
-import { createClient } from '@2dai/sdk';
+import { createClient } from '2dai-cloud-sdk';
 import fs from 'fs';
 
 const client = createClient('2dai_pk_your_api_key_here');
@@ -577,7 +577,7 @@ extractText();
 ### Structured OCR with JSON
 
 ```typescript
-import { createClient } from '@2dai/sdk';
+import { createClient } from '2dai-cloud-sdk';
 
 const client = createClient('2dai_pk_your_api_key_here');
 
@@ -607,7 +607,7 @@ structuredOCR();
 ### Reading Signs and Labels
 
 ```typescript
-import { createClient } from '@2dai/sdk';
+import { createClient } from '2dai-cloud-sdk';
 
 const client = createClient('2dai_pk_your_api_key_here');
 
@@ -638,7 +638,7 @@ readSigns();
 A complete workflow combining multiple features.
 
 ```typescript
-import { createClient, STYLES, FORMATS } from '@2dai/sdk';
+import { createClient, STYLES, FORMATS } from '2dai-cloud-sdk';
 import fs from 'fs';
 
 const client = createClient('2dai_pk_your_api_key_here', {

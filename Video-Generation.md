@@ -19,7 +19,7 @@ Generate videos from static images using AI.
 Create videos from existing images using the `generateVideo()` method.
 
 ```typescript
-import { createClient } from '@2dai/sdk';
+import { createClient } from '2dai-cloud-sdk';
 
 const client = createClient('2dai_pk_your_api_key');
 
@@ -275,7 +275,7 @@ interface VideoGenerationResult {
 ## Video Limits
 
 ```typescript
-import { VIDEO_DURATION, VIDEO_FPS } from '@2dai/sdk';
+import { VIDEO_DURATION, VIDEO_FPS } from '2dai-cloud-sdk';
 
 VIDEO_DURATION.MIN     // 1 second
 VIDEO_DURATION.MAX     // 10 seconds

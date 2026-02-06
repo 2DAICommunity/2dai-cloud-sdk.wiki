@@ -106,7 +106,7 @@ const client = createClient('2dai_pk_...', {
 
 3. **Try different styles**
    ```typescript
-   import { STYLES } from '@2dai/sdk';
+   import { STYLES } from '2dai-cloud-sdk';
 
    // For realistic photos
    STYLES.realistic.id
@@ -309,7 +309,7 @@ if (remaining && remaining < batchSize) {
 ### 2. Use Appropriate Styles
 
 ```typescript
-import { STYLES } from '@2dai/sdk';
+import { STYLES } from '2dai-cloud-sdk';
 
 // Match style to use case
 const productPhoto = STYLES.realistic.id;
