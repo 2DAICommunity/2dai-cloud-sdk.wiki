@@ -106,7 +106,8 @@ interface ApiErrorBody { error?; message?; [key: string]: unknown } // raw parse
 interface GenerationResult extends Creation { queueId; costUsd? }
 interface Creation {
   creationId; prompt?; toolKind?; style?; quality?; aiModel?;
-  cdnId?; downloadUrl?; width?; height?; isUploaded?; nsfwRate?; creationDate?; raw?
+  cdnId?; downloadUrl?; width?; height?; isUploaded?; source?; nsfwRate?; creationDate?; raw?
+  // source: 'web' | 'sdk' | 'mcp' | 'api' — creation origin (SDK ≥ 2.0.1)
 }
 interface QueueState { queueId; status; costUsd?; creationId?; cdnId?; downloadUrl?; error?; createdAt?; completedAt? }
 type QueueStatus = 'pending'|'pendingCharge'|'processing'|'inProgress'|'completed'|'failed'|'cancelled'|'dismissed'|'timeout'

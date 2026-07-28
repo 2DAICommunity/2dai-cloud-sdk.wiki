@@ -44,3 +44,10 @@ await client.generate.imageWithRefs({
 
 > Uploaded source files can't be published to the public feed — only your own
 > generated creations can.
+
+## Duplicate detection
+
+The server de-duplicates uploads **per folder by content hash**: sending the
+exact same pixels into the same folder returns `409 DUPLICATE_IN_FOLDER`
+(a `ValidationError`). Re-uploading the same file into a *different* folder is
+fine, as is uploading different bytes.

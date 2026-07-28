@@ -103,6 +103,23 @@ non-zero charge was applied at submit. Aborting a client-side wait does NOT
 cancel the job — it keeps running server-side; find its result later via
 `queue.get(queueId)` or `creations.list()`.
 
+## Reference lifetimes
+
+A queued ticket reads its `refCreationIds` from the CDN **when the worker
+picks it up**, not at submit time. If you trash + permanently delete a
+reference while a ticket that uses it is still pending, the job fails with a
+CDN fetch error. You are auto-refunded, but the generation is lost — settle
+your tickets before destroying their inputs:
+
+```ts
+const ticket = await client.generate.imageWithRefs(
+  { tool: 'character-ref', prompt: '…', refCreationIds: [ref.creationId] },
+  { wait: false },
+);
+// … later, BEFORE deleting `ref`:
+await client.queue.waitFor(ticket.queueId).catch(() => {});
+```
+
 ## Cancellation
 
 Pass an `AbortSignal` to stop waiting (the queued job keeps running server-side):

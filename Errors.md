@@ -44,10 +44,25 @@ try {
 | `QueueLimitError` | `QUEUE_LIMIT_REACHED` | `maxPending`, `current` |
 | `NotFoundError` | `CREATION_NOT_FOUND`, `QUEUE_ITEM_NOT_FOUND`, `NOT_FOUND`, `KEY_NOT_FOUND`, any code-less 404 | — |
 | `RateLimitError` | (HTTP 429) | — |
-| `ValidationError` | other 4xx (`INVALID_PROMPT`, `NO_FILE`, …) | — |
+| `ValidationError` | other 4xx — `INVALID_PROMPT`, `NO_FILE`, and the drive 409s: `NOT_IN_TRASH` (delete before trash), `CREATION_IN_TRASH` (publish while trashed), `UPLOADED_NOT_PUBLISHABLE`, `DUPLICATE_IN_FOLDER` (same pixels, same folder) | — |
 | `GenerationFailedError` | any non-`completed` terminal (`failed`/`cancelled`/`dismissed`/`timeout`) | `status`, `queueId` |
 | `TimeoutError` | client-side wait deadline | `details.queueId` (no typed getter) |
 | `ApiError` | anything else | — |
+
+## Catching a specific case
+
+Every server code rides a typed class, so a narrow catch stays readable:
+
+```ts
+try {
+  await client.creations.delete(c);
+} catch (e) {
+  if (e instanceof ValidationError && e.code === 'NOT_IN_TRASH') {
+    await client.creations.trash(c);
+    await client.creations.delete(c);
+  } else throw e;
+}
+```
 
 ## Retries
 

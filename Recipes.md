@@ -88,6 +88,43 @@ for (const c of page.creations) {
 }
 ```
 
+## Page through a large drive
+
+`list` pages by date cursor — pass the previous page's `nextBeforeDate`:
+
+```ts
+let cursor: string | undefined;
+do {
+  const page = await client.creations.list({ limit: 50, beforeDate: cursor });
+  handle(page.creations);
+  cursor = page.nextBeforeDate;
+} while (cursor);
+```
+
+## A self-cleaning integration test
+
+Pattern for CI suites that generate on a real account and leave nothing
+behind — settle fire-and-forget tickets **before** purging, then purge in
+reverse dependency order:
+
+```ts
+const made: string[] = [];   // creationIds this run produced
+const tickets: string[] = []; // queueIds still in flight
+
+afterAll(async () => {
+  for (const q of tickets) {
+    try {
+      const st = await client.queue.waitFor(q, { timeoutMs: 120_000 });
+      if (st.creationId) made.push(st.creationId);
+    } catch { /* failed → refunded, nothing landed */ }
+  }
+  for (const id of made.reverse()) {
+    try { await client.creations.trash(id); await client.creations.delete(id); }
+    catch { /* best-effort */ }
+  }
+});
+```
+
 ## Cancel a slow generation
 
 ```ts

@@ -68,6 +68,19 @@ await client.creations.trash(gen);
 await client.creations.delete(gen);     // purges the CDN copy too
 ```
 
+## Where API creations land (`source`)
+
+Creations made through the SDK / raw REST / MCP are stamped with a `source`
+(`'sdk'`, `'api'`, `'mcp'`; studio creations are `'web'`) and surface in the
+dashboard's **Cloud Drive → Activities → SDK / MCP** collections, on top of
+the usual All / History / Uploads views. The field is on every `Creation`
+row (SDK ≥ 2.0.1):
+
+```ts
+const page = await client.creations.list({ limit: 50 });
+const mine = page.creations.filter(c => c.source === 'sdk');
+```
+
 ## Publish / unpublish
 
 ```ts
