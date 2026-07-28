@@ -1,0 +1,58 @@
+# Error Handling
+
+Every failed request throws an `ApiError` (or a subclass). Branch on the concrete
+class or on `err.code`. All carry `.code`, `.httpStatus`, and `.details`.
+
+```ts
+import {
+  InsufficientCreditError,
+  SpendLimitError,
+  NsfwRejectedError,
+  ScopeError,
+  ApiError,
+} from '2dai-cloud-sdk';
+
+try {
+  await client.generate.image({ prompt: '…' });
+} catch (err) {
+  if (err instanceof InsufficientCreditError) {
+    console.log('Top up — short by', err.deficitUsd);
+  } else if (err instanceof SpendLimitError) {
+    console.log('Key cap reached at', err.spendLimitUsd);
+  } else if (err instanceof NsfwRejectedError) {
+    console.log('Blocked by moderation');
+  } else if (err instanceof ScopeError) {
+    console.log('Key is missing scope:', err.requiredScope);
+  } else if (err instanceof ApiError) {
+    console.log(err.code, err.httpStatus);
+  } else {
+    throw err;
+  }
+}
+```
+
+## Reference
+
+| Class | Codes | Extra fields |
+|---|---|---|
+| `AuthError` | `INVALID_API_KEY`, `ACCOUNT_UNAVAILABLE`, any code-less 401 (e.g. CDN gate) | — |
+| `ScopeError` | `MISSING_SCOPE` | `requiredScope`, `scopes` |
+| `InsufficientCreditError` | `INSUFFICIENT_CREDIT` | `costUsd`, `creditUsd`, `deficitUsd` |
+| `SpendLimitError` | `KEY_SPEND_LIMIT_REACHED` | `costUsd`, `spentUsd`, `spendLimitUsd` |
+| `TierError` | `*_NOT_ALLOWED_FOR_TIER`, `INSUFFICIENT_TIER` | — |
+| `NsfwRejectedError` | `NSFW_REJECTED`, `NSFW_REFS_BLOCKED` | `nsfwRate` |
+| `QueueLimitError` | `QUEUE_LIMIT_REACHED` | `maxPending`, `current` |
+| `NotFoundError` | `CREATION_NOT_FOUND`, `QUEUE_ITEM_NOT_FOUND`, `NOT_FOUND`, `KEY_NOT_FOUND`, any code-less 404 | — |
+| `RateLimitError` | (HTTP 429) | — |
+| `ValidationError` | other 4xx (`INVALID_PROMPT`, `NO_FILE`, …) | — |
+| `GenerationFailedError` | any non-`completed` terminal (`failed`/`cancelled`/`dismissed`/`timeout`) | `status`, `queueId` |
+| `TimeoutError` | client-side wait deadline | `details.queueId` (no typed getter) |
+| `ApiError` | anything else | — |
+
+## Retries
+
+- Idempotent **GET**s are retried automatically on `429`/`5xx` with exponential
+  backoff (`maxRetries`, default 2).
+- **Generation submits are never auto-retried** — they may charge. The SDK
+  attaches an idempotency token so *your* retry of an identical call within a few
+  seconds is de-duplicated server-side. Pass your own `clientToken` to control it.

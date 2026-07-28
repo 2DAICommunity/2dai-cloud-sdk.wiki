@@ -1,155 +1,90 @@
 # Getting Started
 
-This guide will help you install the SDK, obtain an API key, and make your first API call.
-
-## Table of Contents
-
-- [Installation](#installation)
-- [How to Get an API Key](#how-to-get-an-api-key)
-- [Initialization](#initialization)
-- [Quick Start](#quick-start)
-- [Client Options](#client-options)
-
----
-
-## Installation
+## 1. Install
 
 ```bash
 npm install 2dai-cloud-sdk
 ```
 
-or with yarn:
+Node 18+ (global `fetch`) or a modern browser. No other dependencies.
 
-```bash
-yarn add 2dai-cloud-sdk
+## 2. Get an API key
+
+The whole process happens in the 2DAI dashboard:
+
+1. **Have a 2DAI account** — sign up at [2dai.io](https://2dai.io) with your
+   email, or sign in with your wallet. Any active account can create keys —
+   there is no plan or tier requirement.
+2. In the dashboard's left sidebar, open **Integrations**.
+3. Switch to the **API keys** tab and click **+ New key**.
+4. In the *New API key* dialog, fill in:
+   - **Label** — a name for the integration (e.g. `CI renderer`,
+     `laptop agent`). Labels are how you'll tell keys apart in the
+     **Usage** tab later.
+   - **Scopes** — what this key is allowed to do (least privilege wins):
+     - `read` — list creations/folders, read queue status, download
+     - `generate` — run generations + upload media
+     - `manage` — organise the drive (move, trash, restore, delete, folders)
+     - `publish` — publish / unpublish to the public feed
+   - **Spend cap** *(optional)* — a per-key USD ceiling. Your account credit
+     is always the real limit; the cap just stops one key from spending more
+     than you allow.
+5. Create it, then **copy the secret immediately** — the full key
+   (`2dai_sk_…`) is shown **once** and can never be retrieved again. If you
+   lose it, revoke the key and create a new one.
+6. Store it in an environment variable (`TWODAI_API_KEY`), never in committed
+   code or a client-side bundle.
+
+Good to know:
+
+- An account can hold up to **20 active keys**; revoke any key from the same
+  tab (revocation is instant).
+- Generations burn your **account credit** — check the dashboard's **Credit**
+  section (or `client.me()` → `creditUsd`) before generating.
+- See [Keys & Scopes](Keys-and-Scopes) for the scope → method matrix, spend
+  caps and rotation hygiene.
+
+## 3. Create a client
+
+```ts
+import { Client } from '2dai-cloud-sdk';
+
+const client = new Client({ apiKey: process.env.TWODAI_API_KEY! });
 ```
 
-**Requirements:**
-- Node.js 18 or higher
-- TypeScript 5.0+ (for TypeScript projects)
+Check who you are and how much credit you have:
 
----
-
-## How to Get an API Key
-
-To use this SDK, you need an API key.
-
-**Option 1: Online Form**
-
-Fill out the [API Access Request Form](https://forms.gle/TdQ8Wu3zpegvAwVg9)
-
-**Option 2: Email Request**
-
-Send to: [support@2dai.io](mailto:support@2dai.io)
-Subject: `2DAI.io SDK API Access Request Form`
-
-Required information:
-- Full Name
-- Email Address (for API key delivery)
-- Company/Organization (optional)
-- Project Name
-- Project Description (what you're building and how you'll use the API)
-- Expected Monthly Usage: Testing / Low (<1k) / Medium (1k-10k) / High (10k+)
-
-API keys are reviewed within 24-48 hours and sent via email once approved.
-
-### Contact
-
-- Email: [support@2dai.io](mailto:support@2dai.io)
-- Twitter/X: [@2DAICommunity](https://x.com/2DAICommunity)
-- Telegram: [Token2dAI](https://t.me/Token2dAI)
-
----
-
-## Initialization
-
-### Basic Setup
-
-```typescript
-import { createClient } from '2dai-cloud-sdk';
-
-const client = createClient('2dai_pk_your_api_key_here');
+```ts
+const me = await client.me();
+console.log(me.username, me.creditUsd, me.tier);
+console.log(me.key.scopes, me.key.spentUsd, me.key.spendLimitUsd);
 ```
 
-### With Options
+## 4. Your first generation
 
-```typescript
-import { createClient } from '2dai-cloud-sdk';
+```ts
+const gen = await client.generate.image({
+  prompt: 'a lighthouse at dusk, long exposure',
+  aspectRatio: '16:9',
+});
 
-const client = createClient('2dai_pk_your_api_key_here', {
-  timeout: 300000,      // Request timeout (default: 5 minutes)
-  debug: true,          // Enable debug logging
-  wsAutoReconnect: true // Auto-reconnect WebSocket (default: true)
+console.log(gen.creationId, gen.width, gen.height, gen.costUsd);
+await client.download(gen, { savePath: './lighthouse' }); // → ./lighthouse.jpg
+```
+
+## Configuration
+
+```ts
+new Client({
+  apiKey: '2dai_sk_…',   // required
+  baseUrl,               // default 'https://dapp.2dai.io:444'
+  timeoutMs,             // per-request network timeout, default 60000
+  maxRetries,            // idempotent GET retries on 429/5xx, default 2
+  fetch,                 // inject a custom fetch (tests / proxies)
+  userAgent,             // extra User-Agent suffix
 });
 ```
 
----
-
-## Quick Start
-
-### REST API Example
-
-```typescript
-import { createClient, STYLES, FORMATS } from '2dai-cloud-sdk';
-
-const client = createClient('2dai_pk_your_api_key_here');
-
-// Generate an image
-const image = await client.generateImage({
-  prompt: 'a majestic lion in the savanna at sunset',
-  style: STYLES.cine.id,
-  format: FORMATS.landscape.id
-});
-
-console.log(`Generated image ID: ${image.imageId}`);
-```
-
-### WebSocket Example
-
-```typescript
-import { createClient, STYLES, FORMATS } from '2dai-cloud-sdk';
-
-const client = createClient('2dai_pk_your_api_key_here');
-
-// Connect to WebSocket
-await client.wsConnect();
-
-// Generate image via WebSocket
-const wsImage = await client.wsGenerateImage({
-  prompt: 'a futuristic city at night',
-  style: STYLES.cine.id,
-  format: FORMATS.landscape.id
-});
-
-console.log(`WebSocket Image ID: ${wsImage.result.imageId}`);
-
-// Always close when done
-await client.close();
-```
-
----
-
-## Client Options
-
-| Option | Type | Default | Description |
-|--------|------|---------|-------------|
-| `apiKey` | `string` | required | Your 2DAI API key |
-| `baseUrl` | `string` | `https://api.2dai.io` | API base URL |
-| `timeout` | `number` | `300000` | Request timeout in ms (5 min) |
-| `debug` | `boolean` | `false` | Enable debug logging |
-| `wsAutoReconnect` | `boolean` | `true` | Auto-reconnect on disconnect |
-| `wsReconnectIntervalMs` | `number` | `1000` | Initial reconnect delay |
-| `wsMaxReconnectDelayMs` | `number` | `30000` | Max reconnect delay |
-| `wsPingIntervalMs` | `number` | `30000` | Ping interval for keepalive |
-
----
-
-## Next Steps
-
-- [Image Generation](Image-Generation) - Generate and edit images
-- [Video Generation](Video-Generation) - Create videos from images
-- [LLM & Streaming](LLM-Text-Generation) - Text generation with streaming
-
----
-
-← [Home](Home) | [Image Generation](Image-Generation) →
+Generation submits are **never** auto-retried (they may charge). The SDK attaches
+an idempotency token so that if *you* retry an identical call within a few
+seconds, the server de-duplicates it.
