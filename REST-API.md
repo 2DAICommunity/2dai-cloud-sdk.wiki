@@ -1,0 +1,318 @@
+# REST API
+
+Everything the SDK does is plain HTTP — use it from Python, Go, Rust, curl or
+anything that speaks JSON. This page is the raw contract; if you're on
+JavaScript or TypeScript, the [SDK](Getting-Started) wraps all of it (polling,
+retries, typed errors) and you can skip this.
+
+- **Base URL** — `https://dapp.2dai.io:444/v1`
+- **Auth** — `Authorization: Bearer 2dai_sk_<keyId>_<secret>` on every request.
+  Header only; there is no query-param or cookie fallback.
+- **Content type** — `application/json` except `POST /v1/uploads`
+  (`multipart/form-data`).
+
+Get a key in the dashboard: **Integrations → API keys**. See
+[Keys & Scopes](Keys-and-Scopes) for the scope matrix and spend caps.
+
+---
+
+## The one thing to understand: generation is asynchronous
+
+A generate call **does not return an image**. It returns a `queueId`; you then
+poll `GET /v1/queue/:queueId` until `status` is `completed`, at which point the
+row carries `creationId`, `outputCdnId` and `downloadUrl`.
+
+```bash
+# 1 · submit
+curl -X POST https://dapp.2dai.io:444/v1/generate/image \
+  -H "Authorization: Bearer $TWODAI_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"prompt":"a lighthouse at dusk","width":1456,"height":816}'
+# → {"queueId":"a1b2…","status":"pending","costUsd":0.07}
+
+# 2 · poll until completed
+curl "https://dapp.2dai.io:444/v1/queue/a1b2…" \
+  -H "Authorization: Bearer $TWODAI_API_KEY"
+# → {"queueId":"a1b2…","status":"completed","creationId":"…","downloadUrl":"/cdn/file/…"}
+
+# 3 · fetch the bytes (same bearer)
+curl -L "https://dapp.2dai.io:444/cdn/file/<outputCdnId>" \
+  -H "Authorization: Bearer $TWODAI_API_KEY" -o out.jpg
+```
+
+Poll every 2 s or so. Terminal statuses: `completed`, `failed`, `cancelled`,
+`timeout`, `expired`, `dismissed`. Non-terminal: `pendingCharge`, `pending`,
+`processing`.
+
+---
+
+## Errors
+
+Every error is JSON with an `error` code, sometimes plus context fields:
+
+```json
+{ "error": "KEY_SPEND_LIMIT_REACHED", "costUsd": 0.07, "spentUsd": 5, "spendLimitUsd": 5 }
+```
+
+Three can come back from **any** endpoint:
+
+| HTTP | Code | Meaning |
+|---|---|---|
+| 401 | `INVALID_API_KEY` | Bad, malformed or revoked key |
+| 401 | `ACCOUNT_UNAVAILABLE` | Account can't use the app (banned, terms pending…) |
+| 403 | `MISSING_SCOPE` | Key lacks the scope; body carries `requiredScope` + `scopes` |
+
+Per-endpoint codes are listed below. [Error Handling](Errors) maps them to the
+SDK's typed classes.
+
+> JSON responses omit keys whose value is undefined — treat every optional field
+> as "may be absent" rather than "may be null".
+
+---
+
+## Account
+
+### `GET /v1/me` — scope `read`
+
+No parameters.
+
+```json
+{
+  "userId": "0029e8ae…",
+  "username": "2DAI",
+  "creditUsd": 99855.65,
+  "tier": "tier5",
+  "key": { "keyId": "5zmvg7rj", "label": "E2E Tests",
+           "scopes": ["read","generate","manage","publish"],
+           "spendLimitUsd": null, "spentUsd": 1.36 }
+}
+```
+
+`spendLimitUsd: null` means uncapped. Your account credit is always the real
+limit.
+
+---
+
+## Generation
+
+All three submit endpoints return the same shape:
+
+```json
+{ "queueId": "…", "status": "pending", "costUsd": 0.07 }
+```
+
+`costUsd` is present only when the call was charged.
+
+### `POST /v1/generate/image` — scope `generate`
+
+| Field | Req | Type | Default | Notes |
+|---|---|---|---|---|
+| `prompt` | ✅ | string | — | non-empty, ≤ 2000 chars |
+| `style` | | string | `auto` | `auto` lets the server pick; `raw` disables styling |
+| `quality` | | string | `auto` | `fast`, `normal`, `high`, `max`, `ultra` — `auto` picks by tier |
+| `width` / `height` | | number | 1024 | clamped 1–8192 |
+| `negativePrompt` | | string | — | ≤ 2000 chars |
+| `enhanced` | | boolean | `false` | prompt rewriting |
+| `allowNSFW` | | boolean | `false` | requires the tier that permits it |
+| `refCreationIds` | | string[] | — | up to 3 |
+| `clientToken` | | string | derived | idempotency; `[0-9a-f]{1,64}` |
+
+### `POST /v1/generate/image-with-refs` — scope `generate`
+
+| Field | Req | Type | Notes |
+|---|---|---|---|
+| `tool` | ✅ | enum | `face-ref` \| `character-ref` \| `style-transfer` |
+| `refCreationIds` | ✅ | string[] | ≥ 1; up to 6 for the ref tools, 3 for style transfer |
+| `prompt` | ✅ | string | required in practice for all three tools |
+| `quality`, `width`, `height`, `allowNSFW`, `clientToken` | | | as above |
+| `extractionDirective` | | enum | style-transfer only: `style` (default) \| `composition` \| `styleAndComposition` |
+
+Endpoint-specific errors: `400 INVALID_TOOL`, `400 REFS_REQUIRED`,
+`403 TOOL_NOT_ALLOWED_FOR_TIER`, `400 INVALID_EXTRACTION_DIRECTIVE`.
+
+### `POST /v1/generate/video` — scope `generate`
+
+| Field | Req | Type | Default | Notes |
+|---|---|---|---|---|
+| `inputCreationId` | ✅ | string | — | the still to animate |
+| `prompt` | | string | auto | empty falls back to a motion default |
+| `style` | | string | `auto` | motion styles |
+| `quality` | | string | `auto` | `ultra` / `ultimate` are tier-gated |
+| `duration` | | number | `6.5` | one of `5`, `6.5`, `7.5` — `7.5` needs Supporter+ |
+| `frameInterpolation` | | boolean | `false` | |
+| `allowNSFW`, `clientToken` | | | as above |
+
+Endpoint-specific errors: `400 INPUT_CREATION_REQUIRED`,
+`400 INVALID_INPUT_CREATION_ID`, `400 INVALID_DURATION`, `403 INSUFFICIENT_TIER`.
+
+### Errors shared by all three submits
+
+| HTTP | Code | Extra fields |
+|---|---|---|
+| 400 | `INVALID_PROMPT`, `INVALID_STYLE`, `INVALID_QUALITY` | — |
+| 402 | `INSUFFICIENT_CREDIT` | `costUsd`, `creditUsd`, `deficitUsd` |
+| 402 | `KEY_SPEND_LIMIT_REACHED` | `costUsd`, `spentUsd`, `spendLimitUsd` |
+| 403 | `QUALITY_NOT_ALLOWED_FOR_TIER` | `quality` |
+| 403 | `NSFW_REFS_BLOCKED` | `blockedCreationIds` |
+| 409 | `QUEUE_LIMIT_REACHED` | `maxPending`, `current` |
+| 409 | `IDEMPOTENT_RETRY` | — (your identical retry was de-duplicated) |
+| 413 | `STORAGE_QUOTA_EXCEEDED` | `bytesUsed`, `quotaBytes` |
+| 503 | `PRICING_UNAVAILABLE` | — |
+
+Both credit errors fire **before** any charge.
+
+### `GET /v1/queue/:queueId` — scope `read`
+
+```json
+{
+  "queueId": "…", "status": "completed", "costUsd": 0.07,
+  "creationId": "…", "outputCdnId": "…", "downloadUrl": "/cdn/file/…",
+  "createdAt": "…", "completedAt": "…"
+}
+```
+
+`error` carries the failure reason on failed rows. `404 QUEUE_ITEM_NOT_FOUND`
+if the id is unknown **or** belongs to someone else.
+
+---
+
+## Creations
+
+### `GET /v1/creations` — scope `read`
+
+Query: `limit` (default 20, max 100) · `beforeDate` (cursor) ·
+`folderId` (`__root__` = ungrouped) · `trashed` (`1`/`true`/`yes`).
+
+```json
+{
+  "creations": [{
+    "creationId": "…", "prompt": "…", "toolKind": "image-gen",
+    "style": "…", "quality": "high", "aiModel": "gen7.1",
+    "outputCdnId": "…", "downloadUrl": "/cdn/file/…",
+    "width": 2048, "height": 2048,
+    "isUploaded": false, "source": "sdk", "creationDate": "…"
+  }],
+  "nextBeforeDate": "…"
+}
+```
+
+`nextBeforeDate` is present only when a further page may exist — feed it back as
+`beforeDate` to paginate. `source` is `web` (studio), `sdk`, `mcp` or `api`.
+
+### `GET /v1/creations/:id` — scope `read`
+
+Returns `{ "creation": { … } }` — the full owner view: prompts, dimensions,
+references, NSFW rating, lineage, folder, timestamps, plus `downloadUrl`.
+Note the key is `creation.id` here, not `creationId`.
+`404 CREATION_NOT_FOUND` when unknown, not yours, or deleted.
+
+### Organising — scope `manage`
+
+| Endpoint | Body | Returns |
+|---|---|---|
+| `POST /v1/creations/:id/move` | `{ folderId }` — `null`/`__root__` detaches | `{ creationId, folderId }` |
+| `POST /v1/creations/:id/trash` | — | `{ creationId, trashed: true }` |
+| `POST /v1/creations/:id/restore` | — | `{ creationId, trashed: false }` |
+| `DELETE /v1/creations/:id` | — | `{ creationId, deleted: true }` |
+
+Permanent delete requires the creation to be **in trash first**, else
+`409 NOT_IN_TRASH`. Other codes: `404 CREATION_NOT_FOUND`, `403 NOT_AUTHORIZED`,
+`410 ALREADY_DELETED`, `403 INVALID_FOLDER`.
+
+### Publishing — scope `publish`
+
+| Endpoint | Returns |
+|---|---|
+| `POST /v1/creations/:id/publish` | `{ creationId, isPublicShared: true }` |
+| `POST /v1/creations/:id/unpublish` | `{ creationId, isPublicShared: false }` |
+
+`409 CREATION_IN_TRASH` — restore it first.
+`409 UPLOADED_NOT_PUBLISHABLE` — uploaded source files can't be published, only
+your own generations.
+
+---
+
+## Uploads
+
+### `POST /v1/uploads` — scope `generate`
+
+`multipart/form-data` with a single file field named **`file`**. Optional text
+fields: `targetFolderId`, `croppedFromCreationId`, `erasedFromCreationId`.
+
+```bash
+curl -X POST https://dapp.2dai.io:444/v1/uploads \
+  -H "Authorization: Bearer $TWODAI_API_KEY" \
+  -F "file=@./ref.jpg"
+```
+
+Accepted types: JPEG, PNG, WebP, GIF, MP4 (video uploads are tier-gated).
+Per-account size cap applies (10 MB on the base tier).
+
+Returns the created creation object directly (not wrapped).
+
+Notable errors: `400 NO_FILE`, `400 INVALID_MIME`, `403 UPLOAD_NOT_ALLOWED_FOR_TIER`,
+`403 VIDEOS_NOT_ALLOWED`, `403 NSFW_REJECTED`, `413 FILE_TOO_LARGE`,
+`413 STORAGE_QUOTA_EXCEEDED`, `409 DUPLICATE_IN_FOLDER` (identical bytes already
+in that folder), `429 UPLOAD_IN_PROGRESS`.
+
+---
+
+## Folders
+
+| Endpoint | Scope | Body / query | Returns |
+|---|---|---|---|
+| `GET /v1/folders` | `read` | `sort` — `index` (default), `date-desc`, `date-asc`, `name-asc`, `name-desc`, `update-desc` | `{ folders: [...] }` |
+| `POST /v1/folders` | `manage` | `{ title, description? }` — title ≤ 40, description ≤ 500 | `{ folder }` |
+| `PATCH /v1/folders/:id` | `manage` | `{ title?, description? }` — at least one | `{ folder }` |
+| `DELETE /v1/folders/:id` | `manage` | `?trashContents=1` also trashes the contents | `{ folderId, deleted: true }` |
+
+Folder shape:
+
+```json
+{ "folderId": "…", "title": "…", "description": "…", "icon": "…",
+  "kind": "private", "isPublicShared": false, "isShared": false,
+  "posterCreationId": "…", "createdAt": "…", "updatedAt": "…" }
+```
+
+Errors: `400 INVALID_TITLE` (with `maxLength`), `400 NO_UPDATES`,
+`400 FIXED_KIND_PROTECTED` (system folders can't be renamed or deleted),
+`404 NOT_FOUND`, `403 NOT_AUTHORIZED`.
+
+---
+
+## Downloading
+
+### `GET /cdn/file/:cdnId` — scope `read`
+
+Send the same bearer; the response is the raw bytes (not JSON), with
+`content-type`, `content-length` and `etag` passed through.
+
+```bash
+curl -L "https://dapp.2dai.io:444/cdn/file/<outputCdnId>" \
+  -H "Authorization: Bearer $TWODAI_API_KEY" -o out.jpg
+```
+
+You can append an extension (`/cdn/file/<id>.jpg`) and pass CDN transform
+params. `?w=<px>` returns a resized copy — handy for cheap previews:
+
+```bash
+curl -L "https://dapp.2dai.io:444/cdn/file/<id>?w=512" \
+  -H "Authorization: Bearer $TWODAI_API_KEY" -o preview.jpg
+```
+
+Publicly-shared creations serve without auth; everything else requires the key
+that owns them. `404` for unknown ids, `403` when the key may not see that file.
+
+---
+
+## Limits worth knowing
+
+- **Pending generations** are capped per tier (4 on the base tier) —
+  `409 QUEUE_LIMIT_REACHED` when you exceed it. Poll and retry.
+- **Pagination** — `limit` maxes out at 100.
+- **JSON bodies** are capped at 5 MB; prompts at 2000 characters.
+- **Idempotency** — submits carry a `clientToken`. Re-sending an identical call
+  within a few seconds returns `409 IDEMPOTENT_RETRY` instead of charging twice.
+  Pass your own token to control the window.
+- **Rate/abuse** — repeated auth failures and 404s count against your IP; a
+  blocked IP gets `429` with an empty body on every route.

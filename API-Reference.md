@@ -121,3 +121,4 @@ type AspectRatio = '1:1'|'16:9'|'9:16'|'4:3'|'3:4'|'3:2'|'2:3'
 ```
 
 See [Error Handling](Errors) for the full error class table.
+For the underlying HTTP endpoints (any language), see [REST API](REST-API).

@@ -40,6 +40,7 @@ await client.download(gen, { savePath: './fox' }); // → ./fox.jpg
 - **[Troubleshooting](Troubleshooting)** — client-side codes, browser notes, retries & pagination
 - **[Recipes](Recipes)** — end-to-end patterns
 - **[API Reference](API-Reference)** — every method and type
+- **[REST API](REST-API)** — the raw HTTP contract, for any language
 
 ## Key facts
 
@@ -50,3 +51,5 @@ await client.download(gen, { savePath: './fox' }); // → ./fox.jpg
   studio. A key can carry an optional spend cap.
 - **Scopes.** Keys are scoped: `read`, `generate`, `manage`, `publish`. The SDK
   surfaces a `ScopeError` if a call needs a scope your key lacks.
+- **Not on JavaScript?** Everything here is plain HTTP — see the
+  **[REST API](REST-API)** page for endpoints, payloads and curl examples.

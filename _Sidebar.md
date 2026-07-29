@@ -11,3 +11,4 @@
 - [Troubleshooting](Troubleshooting)
 - [Recipes](Recipes)
 - [API Reference](API-Reference)
+- [REST API](REST-API)
