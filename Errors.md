@@ -33,21 +33,21 @@ try {
 
 ## Reference
 
-| Class | Codes | Extra fields |
-|---|---|---|
-| `AuthError` | `INVALID_API_KEY`, `ACCOUNT_UNAVAILABLE`, any code-less 401 (e.g. CDN gate) | — |
-| `ScopeError` | `MISSING_SCOPE` | `requiredScope`, `scopes` |
-| `InsufficientCreditError` | `INSUFFICIENT_CREDIT` | `costUsd`, `creditUsd`, `deficitUsd` |
-| `SpendLimitError` | `KEY_SPEND_LIMIT_REACHED` | `costUsd`, `spentUsd`, `spendLimitUsd` |
-| `TierError` | `*_NOT_ALLOWED_FOR_TIER`, `INSUFFICIENT_TIER` | — |
-| `NsfwRejectedError` | `NSFW_REJECTED`, `NSFW_REFS_BLOCKED` | `nsfwRate` |
-| `QueueLimitError` | `QUEUE_LIMIT_REACHED` | `maxPending`, `current` |
-| `NotFoundError` | `CREATION_NOT_FOUND`, `QUEUE_ITEM_NOT_FOUND`, `NOT_FOUND`, `KEY_NOT_FOUND`, any code-less 404 | — |
-| `RateLimitError` | (HTTP 429) | — |
-| `ValidationError` | other 4xx — `INVALID_PROMPT`, `NO_FILE`, and the drive 409s: `NOT_IN_TRASH` (delete before trash), `CREATION_IN_TRASH` (publish while trashed), `UPLOADED_NOT_PUBLISHABLE`, `DUPLICATE_IN_FOLDER` (same pixels, same folder) | — |
-| `GenerationFailedError` | any non-`completed` terminal (`failed`/`cancelled`/`dismissed`/`timeout`) | `status`, `queueId` |
-| `TimeoutError` | client-side wait deadline | `details.queueId` (no typed getter) |
-| `ApiError` | anything else | — |
+| Class | HTTP | Codes | Extra fields |
+|---|---|---|---|
+| `AuthError` | 401 | `INVALID_API_KEY`, `ACCOUNT_UNAVAILABLE`, any code-less 401 (e.g. CDN gate) | — |
+| `ScopeError` | 403 | `MISSING_SCOPE` | `requiredScope`, `scopes` |
+| `InsufficientCreditError` | 402 | `INSUFFICIENT_CREDIT` | `costUsd`, `creditUsd`, `deficitUsd` |
+| `SpendLimitError` | 402 | `KEY_SPEND_LIMIT_REACHED` | `costUsd`, `spentUsd`, `spendLimitUsd` |
+| `TierError` | 403 | `*_NOT_ALLOWED_FOR_TIER`, `INSUFFICIENT_TIER` | — |
+| `NsfwRejectedError` | 422 | `NSFW_REJECTED`, `NSFW_REFS_BLOCKED` | `nsfwRate` |
+| `QueueLimitError` | 429 | `QUEUE_LIMIT_REACHED` | `maxPending`, `current` |
+| `NotFoundError` | 404 | `CREATION_NOT_FOUND`, `QUEUE_ITEM_NOT_FOUND`, `NOT_FOUND`, `KEY_NOT_FOUND`, any code-less 404 | — |
+| `RateLimitError` | 429 | (HTTP 429) | — |
+| `ValidationError` | 400/409 | other 4xx — `INVALID_PROMPT`, `NO_FILE`, and the drive 409s: `NOT_IN_TRASH` (delete before trash), `CREATION_IN_TRASH` (publish while trashed), `UPLOADED_NOT_PUBLISHABLE`, `DUPLICATE_IN_FOLDER` (same pixels, same folder) | — |
+| `GenerationFailedError` | — | any non-`completed` terminal (`failed`/`cancelled`/`dismissed`/`timeout`) | `status`, `queueId` |
+| `TimeoutError` | — | client-side wait deadline | `details.queueId` (no typed getter) |
+| `ApiError` | any | anything else | — |
 
 ## Catching a specific case
 

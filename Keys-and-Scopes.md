@@ -17,7 +17,12 @@ to **20 active keys**.
 | `publish` | `creations.publish/unpublish` |
 
 Calling a method your key doesn't cover throws a **`ScopeError`**
-(`MISSING_SCOPE`) with `requiredScope` and the key's actual `scopes`.
+(HTTP 403, `MISSING_SCOPE`) carrying `requiredScope` and the key's actual
+`scopes` — e.g. a `read`-only key calling `generate.image()`:
+
+```
+403 { error: 'MISSING_SCOPE', requiredScope: 'generate', scopes: ['read'] }
+```
 
 ## Spend caps
 
@@ -33,8 +38,14 @@ const remaining = k.spendLimitUsd === null
   : Math.min(me.creditUsd, k.spendLimitUsd - k.spentUsd);
 ```
 
-- Cap reached → generations throw **`SpendLimitError`**
-  (`KEY_SPEND_LIMIT_REACHED`) with `spentUsd` / `spendLimitUsd`.
+- Cap reached → generations throw **`SpendLimitError`** (HTTP 402,
+  `KEY_SPEND_LIMIT_REACHED`) with `costUsd` / `spentUsd` / `spendLimitUsd`.
+  The refusal happens **before any charge** — a cap of `0` blocks the very
+  first generation:
+
+  ```
+  402 { error: 'KEY_SPEND_LIMIT_REACHED', costUsd: 0.07, spentUsd: 0, spendLimitUsd: 0 }
+  ```
 - Account credit too low → **`InsufficientCreditError`** with `deficitUsd`.
 - Refunded generations (failures) are credited back to both the account and
   the key's `spentUsd`.
@@ -45,7 +56,8 @@ const remaining = k.spendLimitUsd === null
   break the others, and the dashboard **Usage** tab attributes spend per key.
 - Keys are create/revoke only: to rotate, create a new key, switch your
   integration, then revoke the old one.
-- Revocation is instant — in-flight clients get `INVALID_API_KEY`
-  (**`AuthError`**) on their next call.
+- Revocation is instant — in-flight clients get HTTP 401
+  `INVALID_API_KEY` (**`AuthError`**) on their very next call, including
+  read-only ones like `me()`.
 - Store secrets in env vars (`TWODAI_API_KEY`), never in code or client-side
   bundles you ship publicly.
