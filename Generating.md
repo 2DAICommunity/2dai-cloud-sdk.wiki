@@ -25,9 +25,34 @@ Parameters (`ImageParams`):
 | `aspectRatio` | `'1:1'`, `'16:9'`, `'9:16'`, `'4:3'`, `'3:4'`, `'3:2'`, `'2:3'` |
 | `width` / `height` | explicit dims (override `aspectRatio`) |
 | `negativePrompt` | things to avoid |
-| `enhanced` | prompt enhancement |
+| `enhanced` | rewrite the prompt with TIXI first — see [Prompt enhancement](#prompt-enhancement-tixi) |
 | `allowNSFW` | opt in where your account permits |
 | `refCreationIds` | up to 3 soft-conditioning references |
+
+### Prompt enhancement (TIXI)
+
+`enhanced: true` sends your prompt through **TIXI**, the 2DAI prompt agent, before
+it reaches the image model. TIXI is an LLM that expands a short brief into a full
+image-gen prompt: camera, lens and lighting, composition and framing, style
+anchoring, and — importantly — it groups related details together, because
+scattering them through the prompt is what makes image models produce anatomy
+errors.
+
+```ts
+// "a warrior" comes back as a paragraph describing a specific scene
+const gen = await client.generate.image({ prompt: 'a warrior', enhanced: true });
+console.log(gen.prompt);            // still "a warrior" — what you sent
+console.log(gen.raw?.finalPrompt);  // what TIXI wrote
+```
+
+It costs about 2 s of extra latency and nothing in credit. Reach for it on short
+or vague briefs; leave it off when you have already written a precise prompt and
+want it honoured verbatim.
+
+Worth knowing: `enhanced` is not a global switch. **face-ref**, **character-ref**
+and **wallpaper-resize** always run TIXI — their directives are built around it,
+so the flag is redundant there — and **`generate.video` has no `enhanced` option
+at all**.
 
 ### Aspect ratios
 
@@ -89,7 +114,7 @@ const now = await client.queue.get(queueId);
 ```
 
 `waitFor` resolves on **any** terminal status (`completed`, `failed`,
-`cancelled`, `dismissed`, `timeout`) — inspect `.status`. When you use the
+`cancelled`, `dismissed`, `timeout`, `expired`) — inspect `.status`. When you use the
 blocking `generate.*` (default), a non-`completed` result throws
 `GenerationFailedError`, and exceeding your deadline throws `TimeoutError`.
 
@@ -98,7 +123,7 @@ blocking `generate.*` (default), a non-`completed` result throws
 A generation moves through: `pending` (or `pendingCharge` for a fraction of a
 second while the charge lands) → `processing`/`inProgress` → one terminal
 state: `completed` (→ `creationId` + `downloadUrl`), `failed`, `cancelled`,
-`dismissed`, or `timeout`. `costUsd` appears on the ticket as soon as a
+`dismissed`, `timeout`, or `expired`. `costUsd` appears on the ticket as soon as a
 non-zero charge was applied at submit. Aborting a client-side wait does NOT
 cancel the job — it keeps running server-side; find its result later via
 `queue.get(queueId)` or `creations.list()`.

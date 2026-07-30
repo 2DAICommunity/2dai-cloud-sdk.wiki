@@ -4,18 +4,29 @@
 
 ```ts
 interface ClientOptions {
-  apiKey: string;        // required — '2dai_sk_…'
-  baseUrl?: string;      // default 'https://dapp.2dai.io:444'
+  apiKey: string;               // required — '2dai_sk_…'
+  baseUrl?: string;             // default 'https://dapp.2dai.io:444'
   fetch?: typeof fetch;
-  timeoutMs?: number;    // default 60000
-  maxRetries?: number;   // default 2
-  userAgent?: string;
+  timeoutMs?: number;           // default 60000
+  maxRetries?: number;          // default 2
+  integration?: 'sdk' | 'mcp';  // default 'sdk'
+  integrationVersion?: string;  // semver, e.g. '1.4.0'
 }
 ```
 
+`integration` is a closed set, not a free-form User-Agent: the server derives
+each creation's `source` from the client token, and `source` is what puts a row
+in the dashboard's SDK / MCP collections and picks its origin pill. Only the
+official 2DAI MCP server sends `'mcp'` — your own app, a script or a backend job
+leaves this alone and lands as `sdk`. `integrationVersion` rides along for
+diagnostics and must look like `1.2.3` (a prerelease or build suffix is fine);
+a malformed value is replaced by `0.0.0` rather than omitted — the token has to
+match `name/x.y.z` for the server to recognise the integration at all, so an
+honest placeholder beats losing the attribution.
+
 - `client.baseUrl: string`
 - `client.me(signal?): Promise<Account>`
-- `client.download(ref, opts?)` — shortcut for `client.cdn.download`
+- `client.download(ref, opts?: DownloadOptions)` — shortcut for `client.cdn.download`
 
 ## `client.generate`
 
@@ -70,11 +81,20 @@ creations.unpublish(ref, signal?): Promise<{ creationId, isPublicShared }>
 ## `client.folders`
 
 ```ts
-folders.list(signal?): Promise<Folder[]>
+folders.list(arg?: AbortSignal | FolderListOptions): Promise<FolderPage>
 folders.create(input: { title, description? }, signal?): Promise<Folder>
 folders.update(folderId, patch: { title?, description? }, signal?): Promise<Folder>
 folders.delete(folderId, opts?: { trashContents?, signal? }): Promise<{ folderId, deleted }>
+
+interface FolderListOptions { limit?; beforeDate?; sort?: FolderSort; signal? }
+type FolderSort = 'index' | 'date-desc' | 'date-asc' | 'name-asc' | 'name-desc' | 'update-desc'
 ```
+
+`list` returns a page (newest first by default, `limit` 1..100 default 20) —
+paginate with `nextBeforeDate`. The cursor is only emitted for the default and
+`date-desc` orderings: `beforeDate` filters on the creation date, so any other
+`sort` is honoured but comes back without `nextBeforeDate` — raise `limit`
+instead. The bare-`AbortSignal` call form (`folders.list(signal)`) still works.
 
 ## `client.uploads`
 
@@ -86,12 +106,31 @@ uploads.image(input: UploadInput): Promise<Creation>
 ## `client.cdn`
 
 ```ts
-cdn.url(ref: CdnRef): string
-cdn.fetch(ref: CdnRef, signal?): Promise<CdnAsset>            // { bytes, contentType, ext }
-cdn.download(ref, opts?: { savePath?, signal? }): Promise<string | CdnAsset>
-cdn.toBlob(ref, signal?): Promise<Blob>
-cdn.toDataUrl(ref, signal?): Promise<string>
+cdn.url(ref: CdnRef, transform?: CdnTransform): string
+cdn.fetch(ref: CdnRef, arg?: CdnFetchArg): Promise<CdnAsset>   // { bytes, contentType, ext }
+cdn.download(ref, opts?: DownloadOptions): Promise<string | CdnAsset>
+cdn.toBlob(ref, arg?: CdnFetchArg): Promise<Blob>
+cdn.toDataUrl(ref, arg?: CdnFetchArg): Promise<string>
+
+interface CdnTransform {
+  width?: number;      // → ?w — target width in px
+  height?: number;     // → ?h — target height in px
+  maxSide?: number;    // → ?s — longest edge in px, aspect ratio preserved
+}
+interface CdnFetchOptions extends CdnTransform { signal?: AbortSignal }
+interface DownloadOptions extends CdnTransform { savePath?: string; signal?: AbortSignal }
+type CdnFetchArg = AbortSignal | CdnFetchOptions
 ```
+
+The resize happens on the CDN, before the bytes are sent — nothing is decoded
+client-side, so a preview costs a fraction of the transfer. `maxSide` on its own
+scales the longest edge and keeps the aspect ratio; `width` / `height` target
+those axes specifically and may crop. Non-finite or non-positive values throw
+`ApiError('INVALID_TRANSFORM')` locally, before any request goes out; valid ones
+are rounded to whole pixels. `fetch` / `toBlob` / `toDataUrl` still accept a bare
+`AbortSignal` as their second argument, so pre-transform code keeps working; pass
+`{ …transform, signal }` to combine the two. `download` composes the same way —
+`savePath` plus a transform writes a resized file.
 
 ## Core types
 
@@ -110,10 +149,11 @@ interface Creation {
   // source: 'web' | 'sdk' | 'mcp' | 'api' — creation origin (SDK ≥ 2.0.1)
 }
 interface QueueState { queueId; status; costUsd?; creationId?; cdnId?; downloadUrl?; error?; createdAt?; completedAt? }
-type QueueStatus = 'pending'|'pendingCharge'|'processing'|'inProgress'|'completed'|'failed'|'cancelled'|'dismissed'|'timeout'
+type QueueStatus = 'pending'|'pendingCharge'|'processing'|'inProgress'|'completed'|'failed'|'cancelled'|'dismissed'|'timeout'|'expired'
 
 interface Folder { folderId; title?; description?; icon?; kind?; isPublicShared?; isShared?; posterCreationId?; createdAt?; updatedAt?; raw? }
 interface CreationPage { creations: Creation[]; nextBeforeDate? }
+interface FolderPage   { folders: Folder[]; nextBeforeDate? }
 type CdnRef = string | { cdnId?; outputCdnId?; downloadUrl? }
 type CreationRef = string | { creationId? }
 

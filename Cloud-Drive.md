@@ -10,8 +10,13 @@ trash/restore, permanent delete, and publishing to the public feed.
 ## Folders (collections)
 
 ```ts
-// List
-const folders = await client.folders.list();
+// List — newest first, one page at a time (limit default 20, max 100)
+let page = await client.folders.list({ limit: 50 });
+const all = [...page.folders];
+while (page.nextBeforeDate) {
+  page = await client.folders.list({ limit: 50, beforeDate: page.nextBeforeDate });
+  all.push(...page.folders);
+}
 
 // Create
 const folder = await client.folders.create({ title: 'Brand assets', description: 'logos + refs' });
@@ -23,6 +28,23 @@ await client.folders.update(folder.folderId, { title: 'Brand kit' });
 await client.folders.delete(folder.folderId);
 // …or send them to trash instead:
 await client.folders.delete(folder.folderId, { trashContents: true });
+```
+
+`list()` hands back a page — `{ folders, nextBeforeDate }` — not a bare array, so
+an account with hundreds of collections never pays for all of them at once. The
+cursor works exactly like the creation list's: `nextBeforeDate` comes back only
+while a further page may exist. Calling `list(signal)` with a bare `AbortSignal`
+still works.
+
+`list` also takes a `sort` — `index` (the sidebar's drag-reorder order),
+`date-desc`, `date-asc`, `name-asc`, `name-desc`, `update-desc` — the same
+vocabulary the studio uses. Only the default and `date-desc` orderings emit
+`nextBeforeDate` (the cursor filters on the creation date, so it can't page any
+other order without skipping rows); for the rest, raise `limit` — at 100 it
+covers any realistic drive.
+
+```ts
+const byName = await client.folders.list({ sort: 'name-asc', limit: 100 });
 ```
 
 ## Moving creations

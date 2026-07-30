@@ -40,8 +40,8 @@ try {
 | `InsufficientCreditError` | 402 | `INSUFFICIENT_CREDIT` | `costUsd`, `creditUsd`, `deficitUsd` |
 | `SpendLimitError` | 402 | `KEY_SPEND_LIMIT_REACHED` | `costUsd`, `spentUsd`, `spendLimitUsd` |
 | `TierError` | 403 | `*_NOT_ALLOWED_FOR_TIER`, `INSUFFICIENT_TIER` | — |
-| `NsfwRejectedError` | 422 | `NSFW_REJECTED`, `NSFW_REFS_BLOCKED` | `nsfwRate` |
-| `QueueLimitError` | 429 | `QUEUE_LIMIT_REACHED` | `maxPending`, `current` |
+| `NsfwRejectedError` | 403 | `NSFW_REJECTED`, `NSFW_REFS_BLOCKED` | `nsfwRate` (rejected) / `blockedCreationIds` (refs) |
+| `QueueLimitError` | 409 | `QUEUE_LIMIT_REACHED` | `maxPending`, `current` |
 | `NotFoundError` | 404 | `CREATION_NOT_FOUND`, `QUEUE_ITEM_NOT_FOUND`, `NOT_FOUND`, `KEY_NOT_FOUND`, any code-less 404 | — |
 | `RateLimitError` | 429 | (HTTP 429) | — |
 | `ValidationError` | 400/409 | other 4xx — `INVALID_PROMPT`, `NO_FILE`, and the drive 409s: `NOT_IN_TRASH` (delete before trash), `CREATION_IN_TRASH` (publish while trashed), `UPLOADED_NOT_PUBLISHABLE`, `DUPLICATE_IN_FOLDER` (same pixels, same folder) | — |
