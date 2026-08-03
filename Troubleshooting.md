@@ -63,3 +63,20 @@ slow at peak times. If your wait times out, the job usually still completes:
 ```ts
 const state = await client.queue.get(queueId);   // 'processing' | 'completed' | …
 ```
+
+## `generate.similar` rejects my creation
+
+Two kinds of rows can't be re-derived, by design: **raw uploads** (nothing was
+generated, there are no parameters to replay) and **wallpaper-resize** outputs
+(their pricing dimension isn't stored on the creation). Both come back as a
+400 `ValidationError` with `REGEN_UNSUPPORTED_TOOL`. `REGEN_MISSING_SOURCE` /
+`REGEN_MISSING_PROMPT` mean the stored row lost what its tool needs — usually
+because a reference was permanently deleted. Re-submit through the normal
+`generate.*` method instead.
+
+## An old `queueId` 404s
+
+It shouldn't: settled queue rows are archived (never deleted) once they age
+past your newest ~200, and `queue.get` reads the archive transparently. A
+`NotFoundError` on a stored id means the id is wrong or belongs to another
+account — not that it expired.

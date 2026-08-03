@@ -97,6 +97,25 @@ const vid = await client.generate.video({
 await client.download(vid, { savePath: './clip' }); // → ./clip.mp4
 ```
 
+## Generate similar
+
+Re-run any of your stored creations without re-assembling its parameters —
+the **server** re-derives the original tool's submit (prompt, style, quality,
+dimensions, references) from the stored row and queues a fresh generation at
+the usual price:
+
+```ts
+const again = await client.generate.similar(gen);            // Creation, result or id
+const ticket = await client.generate.similar(gen, { wait: false });
+```
+
+The new creation records its parent in `raw.retriedFromCreationId`. Works for
+image, ref-tool, edit and video rows. Two kinds of rows can't be re-derived
+and reject with a 400 `ValidationError`: **raw uploads** (nothing was
+generated) and **wallpaper-resize** outputs (`REGEN_UNSUPPORTED_TOOL`).
+There's no params override — `similar` is deliberately "the same again"; to
+change anything, submit through the normal `generate.*` method instead.
+
 ## Non-blocking + the queue
 
 ```ts
@@ -127,6 +146,11 @@ state: `completed` (→ `creationId` + `downloadUrl`), `failed`, `cancelled`,
 non-zero charge was applied at submit. Aborting a client-side wait does NOT
 cancel the job — it keeps running server-side; find its result later via
 `queue.get(queueId)` or `creations.list()`.
+
+Settled queue rows past your newest ~200 are eventually moved to an archive
+(nothing is deleted), and `queue.get` reads the archive transparently — a
+stored `queueId` keeps answering with its terminal status and `creationId`
+indefinitely. Only genuinely unknown ids raise `NotFoundError`.
 
 ## Reference lifetimes
 

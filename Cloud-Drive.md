@@ -77,7 +77,33 @@ let page = await client.creations.list({ limit: 50 });
 while (page.nextBeforeDate) {
   page = await client.creations.list({ limit: 50, beforeDate: page.nextBeforeDate });
 }
+
+// Everything BUILT FROM a given creation — any reference slot (image refs,
+// face/character refs, style sources) or lineage parent (retry, crop, erase,
+// clone, edit) counts, and clone families are expanded server-side, exactly
+// like the studio's filter-by-reference lens.
+const derived = await client.creations.list({ usedRef: gen });
 ```
+
+## Cloning
+
+`clone` makes a byte-identical duplicate (images only) with its **own** CDN
+file — trashing either copy never breaks the other. The copy inherits the
+original's description, tags and moderation verdict (same bytes, nothing is
+re-scored), lands private in the **same folder** as the original (`move` it
+afterwards to relocate), and costs no credit. It rides the same tier +
+storage-quota gates as an upload, and needs the `manage` scope:
+
+```ts
+const copy = await client.creations.clone(gen);
+copy.isCloned;               // true
+copy.clonedFromCreationId;   // gen's id — chains are flattened: cloning a
+                             // clone still points at the ORIGINAL
+```
+
+Typical use: keep one master library and fan copies out into per-project
+folders, without re-uploading bytes or re-running moderation. Video rows
+reject with `CLONE_UNSUPPORTED_MEDIA`.
 
 ## Trash, restore, delete
 

@@ -154,7 +154,7 @@ All three submit endpoints return the same shape:
 |---|---|---|---|---|
 | `prompt` | ✅ | string | — | non-empty, ≤ 2000 chars |
 | `style` | | string | `auto` | `auto` lets the server pick; `raw` disables styling |
-| `quality` | | string | `auto` | `fast`, `normal`, `high`, `max`, `ultra` — `auto` picks by tier |
+| `quality` | | string | `auto` | `fast`, `normal`, `high`, `max`, `ultra`, `ultimate` (top two are tier-gated) — `auto` draws from the qualities your tier allows |
 | `width` / `height` | | number | 1024 | clamped 1–8192 |
 | `negativePrompt` | | string | — | ≤ 2000 chars |
 | `enhanced` | | boolean | `false` | rewrite the prompt with TIXI (the 2DAI prompt agent) before generating; ~2 s, no extra credit. Your text stays in `prompt`, the rewrite lands in `finalPrompt` |
@@ -196,7 +196,22 @@ Endpoint-specific errors: `400 INVALID_TOOL`, `400 REFS_REQUIRED`,
 Endpoint-specific errors: `400 INPUT_CREATION_REQUIRED`,
 `400 INVALID_INPUT_CREATION_ID`, `400 INVALID_DURATION`, `403 INSUFFICIENT_TIER`.
 
-### Errors shared by all three submits
+### `POST /v1/generate/similar` — scope `generate`
+
+Body: `{ "creationId": "…" }`. The server re-derives the original tool's
+submit from the stored row (prompt, style, quality, dimensions, references)
+and queues it like any other generation — same ticket response, same pricing,
+same gates, and the per-key spend cap applies. The new creation records its
+parent in `retriedFromCreationId`.
+
+Endpoint-specific errors: `400 MISSING_CREATION_ID`,
+`404 CREATION_NOT_FOUND` (unknown, not yours, or deleted),
+`400 CREATION_UNAVAILABLE` (in trash),
+`400 REGEN_UNSUPPORTED_TOOL` (raw upload or wallpaper-resize row),
+`400 REGEN_MISSING_SOURCE` / `400 REGEN_MISSING_PROMPT` (the stored row lacks
+what the tool needs).
+
+### Errors shared by all submits
 
 | HTTP | Code | Extra fields |
 |---|---|---|
@@ -225,6 +240,10 @@ Both credit errors fire **before** any charge.
 `error` carries the failure reason on failed rows. `404 QUEUE_ITEM_NOT_FOUND`
 if the id is unknown **or** belongs to someone else.
 
+Settled rows past your newest ~200 are eventually moved to an archive
+(never deleted); this endpoint reads the archive transparently, so a stored
+`queueId` keeps resolving with its terminal status and `creationId`.
+
 ---
 
 ## Creations
@@ -232,7 +251,10 @@ if the id is unknown **or** belongs to someone else.
 ### `GET /v1/creations` — scope `read`
 
 Query: `limit` (default 20, max 100) · `beforeDate` (cursor) ·
-`folderId` (`__root__` = ungrouped) · `trashed` (`1`/`true`/`yes`).
+`folderId` (`__root__` = ungrouped) · `trashed` (`1`/`true`/`yes`) ·
+`usedRef` (a creation id — only creations BUILT FROM it: any reference slot
+or lineage parent counts, clone families expanded; `400 INVALID_USED_REF` on
+a malformed id).
 
 ```json
 {
@@ -265,10 +287,18 @@ Note the key is `creation.id` here, not `creationId`.
 | `POST /v1/creations/:id/trash` | — | `{ creationId, trashed: true }` |
 | `POST /v1/creations/:id/restore` | — | `{ creationId, trashed: false }` |
 | `DELETE /v1/creations/:id` | — | `{ creationId, deleted: true }` |
+| `POST /v1/creations/:id/clone` | — | `{ creation }` (full owner view of the copy) |
 
 Permanent delete requires the creation to be **in trash first**, else
 `409 NOT_IN_TRASH`. Other codes: `404 CREATION_NOT_FOUND`, `403 NOT_AUTHORIZED`,
 `410 ALREADY_DELETED`, `403 INVALID_FOLDER`.
+
+Clone makes a byte-identical duplicate (images only) with its own CDN file,
+inheriting the original's description/tags/moderation verdict; no credit
+cost, but the upload tier + storage-quota gates apply. Clone-specific codes:
+`403 CLONE_FORBIDDEN`, `400 CLONE_UNSUPPORTED_MEDIA` (video/gif),
+`409 CREATION_HAS_NO_MEDIA`, `403 UPLOAD_NOT_ALLOWED_FOR_TIER`,
+`413 STORAGE_QUOTA_EXCEEDED`.
 
 ### Publishing — scope `publish`
 

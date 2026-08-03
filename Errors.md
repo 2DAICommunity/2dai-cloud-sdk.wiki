@@ -44,7 +44,7 @@ try {
 | `QueueLimitError` | 409 | `QUEUE_LIMIT_REACHED` | `maxPending`, `current` |
 | `NotFoundError` | 404 | `CREATION_NOT_FOUND`, `QUEUE_ITEM_NOT_FOUND`, `NOT_FOUND`, `KEY_NOT_FOUND`, any code-less 404 | — |
 | `RateLimitError` | 429 | (HTTP 429) | — |
-| `ValidationError` | 400/409 | other 4xx — `INVALID_PROMPT`, `NO_FILE`, and the drive 409s: `NOT_IN_TRASH` (delete before trash), `CREATION_IN_TRASH` (publish while trashed), `UPLOADED_NOT_PUBLISHABLE`, `DUPLICATE_IN_FOLDER` (same pixels, same folder) | — |
+| `ValidationError` | 400/409 | other 4xx — `INVALID_PROMPT`, `NO_FILE`, the similar-rejections `REGEN_UNSUPPORTED_TOOL` (raw upload / wallpaper-resize) and `REGEN_MISSING_SOURCE`/`REGEN_MISSING_PROMPT`, the clone rejections `CLONE_UNSUPPORTED_MEDIA` (video/gif) and `CREATION_HAS_NO_MEDIA`, and the drive 409s: `NOT_IN_TRASH` (delete before trash), `CREATION_IN_TRASH` (publish while trashed), `UPLOADED_NOT_PUBLISHABLE`, `DUPLICATE_IN_FOLDER` (same pixels, same folder) | — |
 | `GenerationFailedError` | — | any non-`completed` terminal (`failed`/`cancelled`/`dismissed`/`timeout`) | `status`, `queueId` |
 | `TimeoutError` | — | client-side wait deadline | `details.queueId` (no typed getter) |
 | `ApiError` | any | anything else | — |
