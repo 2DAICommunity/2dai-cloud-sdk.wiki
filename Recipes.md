@@ -81,11 +81,56 @@ for (const c of page.creations) {
 
 ## Empty the trash
 
+One `batch` call replaces the per-row loop — up to 1000 ids at a time, and
+`delete` only touches rows already in trash (anything else is `skipped`):
+
 ```ts
 let page = await client.creations.list({ trashed: true, limit: 100 });
-for (const c of page.creations) {
-  await client.creations.delete(c); // already trashed → permanent delete
+while (page.creations.length) {
+  await client.creations.batch('delete', page.creations.map((c) => c.creationId));
+  page = await client.creations.list({ trashed: true, limit: 100 });
 }
+```
+
+## Auto-file uploads into a folder
+
+`targetFolderId` files each upload as it lands, and `checkDuplicate` skips
+files the folder already has — without paying for the transfer:
+
+```ts
+import { createHash } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+
+const folder = await client.folders.create({ title: 'Inbox' });
+
+for (const path of files) {
+  const bytes = await readFile(path);
+  const md5 = createHash('md5').update(bytes).digest('hex');
+  const probe = await client.uploads.checkDuplicate(md5, folder.folderId);
+  if (probe.duplicate) continue;
+  await client.uploads.image({ data: bytes, filename: path, targetFolderId: folder.folderId });
+}
+```
+
+## Nightly stats digest
+
+Everything here is read-only — safe to run on a cron with a `read`-scoped key
+(add the `finance` scope if you want the credit line):
+
+```ts
+const [o, g] = await Promise.all([
+  client.stats.overview(),
+  client.stats.generations({ days: 30 }),
+]);
+
+const topTool = g.byTool[0];
+console.log(
+  `${o.counters.totalCreations} creations (+${o.counters.weekCreations} this week), ` +
+  `streak ${o.streak.days}d\n` +
+  `30d: ${g.totals.count} generations, $${g.totals.costUsd.toFixed(2)} ` +
+  `(machine ${g.bySource.machine.count} / studio ${g.bySource.studio.count})` +
+  (topTool ? `\nbusiest tool: ${topTool.toolKind} (${topTool.count})` : '')
+);
 ```
 
 ## Page through a large drive

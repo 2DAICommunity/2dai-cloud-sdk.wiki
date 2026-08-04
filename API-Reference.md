@@ -34,7 +34,9 @@ honest placeholder beats losing the attribution.
 generate.image(params: ImageParams, opts?: SubmitOptions): Promise<GenerationResult>       // { wait:true } default
 generate.image(params: ImageParams, opts: { wait:false } & SubmitOptions): Promise<QueueTicket>
 generate.imageWithRefs(params: RefParams, opts?): Promise<GenerationResult | QueueTicket>
+generate.wallpaper(params: WallpaperParams, opts?): Promise<GenerationResult | QueueTicket>
 generate.video(params: VideoParams, opts?): Promise<GenerationResult | QueueTicket>
+generate.similar(ref: CreationRef, opts?): Promise<GenerationResult | QueueTicket>         // re-run a stored creation
 ```
 
 `SubmitOptions`: `{ wait? (default true), intervalMs? (default 2000),
@@ -42,11 +44,19 @@ timeoutMs? (default 300000), signal? }` — same defaults for `WaitOptions`.
 
 ```ts
 interface RefParams {
-  tool: 'face-ref' | 'character-ref' | 'style-transfer';
-  refCreationIds: string[];      // ≤6 identity refs (face/character) · ≤3 style sources
+  tool: 'face-ref' | 'character-ref' | 'style-transfer' | 'smart-edit';
+  refCreationIds: string[];      // ≤6 identity refs (face/character) · ≤3 style sources ·
+                                 // smart-edit: refs[0] = the image to EDIT, ≤4 total
   prompt?; quality?; aspectRatio?; width?; height?; allowNSFW?;
   extractionDirective?;          // style-transfer only, default 'style'
   clientToken?;
+}
+interface WallpaperParams {
+  inputCreationId: string;       // the creation to expand/resize
+  dimension: string;             // target wallpaper dimension — drives pricing (fail-closed);
+                                 // quality is forced to Ultra server-side
+  refCreationIds?: string[];     // ≤3 extra soft-conditioning refs
+  prompt?; allowNSFW?; clientToken?;
 }
 interface VideoParams {
   prompt: string; inputCreationId: string;
@@ -55,39 +65,107 @@ interface VideoParams {
 }
 ```
 
+Reference caps are strict — exceeding a tool's cap rejects with a 400
+`TOO_MANY_REFS` (carrying `max` and `got`) before anything is charged.
+
 ## `client.queue`
 
 ```ts
 queue.get(queueId: string, signal?): Promise<QueueState>
 queue.waitFor(queueId: string, opts?: WaitOptions): Promise<QueueState>  // resolves on any terminal status
+queue.cancel(queueId: string, signal?): Promise<{ queueId, status: 'cancelled' }>
 ```
+
+`cancel` only works while the item is still **pending** — the charge is
+refunded and the queue slot released. Once a worker picked it up the server
+answers 409 `NOT_PENDING` (current status in `details.status`).
 
 ## `client.creations`
 
 ```ts
 creations.list(opts?: ListOptions): Promise<CreationPage>
+creations.random(opts?: RandomOptions): Promise<Creation | null>   // ONE uniform sample, same filters, no paging
+creations.feed(opts?: FeedOptions): Promise<FeedPage>              // the cross-user public feed
 creations.get(ref: CreationRef, signal?): Promise<Creation>
+creations.clone(ref, signal?): Promise<Creation>                   // byte-identical duplicate (images only)
 creations.move(ref, target: string | null, signal?): Promise<{ creationId, folderId }>  // 'root'|null = detach
 creations.trash(ref, signal?): Promise<{ creationId, trashed }>
 creations.restore(ref, signal?): Promise<{ creationId, trashed }>
 creations.delete(ref, signal?): Promise<{ creationId, deleted }>          // must be trashed first
 creations.publish(ref, signal?): Promise<{ creationId, isPublicShared }>
 creations.unpublish(ref, signal?): Promise<{ creationId, isPublicShared }>
+
+creations.like(ref, liked: boolean, signal?): Promise<{ liked, likeCount, changed }>  // idempotent SET
+creations.flagNsfw(ref, signal?): Promise<{ nsfwFlagged: true, nsfwManual, nsfwRate }>
+creations.explainNsfw(ref, signal?): Promise<{ explanation, cached, nsfwRate?, nsfwThreshold }>
+creations.scoreFaceRef(ref, signal?): Promise<{ score, scoredAt?, cached }>
+creations.scoreCharacterRef(ref, signal?): Promise<{ score, scoredAt?, cached }>
+creations.reorder(creationIds: string[], signal?): Promise<{ reordered }>             // ≤1000 ids
+creations.batch(action: 'trash'|'untrash'|'delete', ids: string[], signal?)
+  : Promise<{ action, requested, processed, skipped }>                                // ≤1000 ids
 ```
 
-`ListOptions`: `{ limit?, beforeDate?, folderId?, trashed?, signal? }`
-(`folderId: 'root'` = ungrouped root).
+```ts
+interface ListOptions extends CreationFilterOptions {
+  limit?: number;        // 1..100, default 20
+  page?: number;         // 1-based offset paging
+  beforeDate?: string;   // cursor — prefer it for deep walks
+}
+interface CreationFilterOptions {  // shared by list + random
+  // modes — mutually exclusive:
+  folderId?: string;               // 'root' = ungrouped root
+  trashed?: boolean;               // the trash (default listing only)
+  activity?: CreationActivity;     // studio fixed collections
+  smart?: string;                  // 'faces'|'videos'|'crop'|'alpha'|'favorites'
+  sharedFolderId?: string;         // a folder shared WITH you
+  // cross-cutting filters — compose with any mode:
+  search?: string;                 // whole-word AND; trailing * = prefix; ≤128 chars / 8 tokens
+  sort?: CreationSort;
+  ratioFilter?: RatioBucket | string;  // 'square'|'landscape'|'portrait', or a comma set
+  from?: string | number;          // ISO or epoch ms
+  to?: string | number;
+  hideFiled?: boolean;             // history/uploaded/likes/sdk/mcp lenses only
+  usedRef?: CreationRef;           // creations BUILT FROM this one (refs + lineage)
+  signal?: AbortSignal;
+}
+type CreationActivity = 'all'|'history'|'uploaded'|'likes'|'public'|'trash'|'sdk'|'mcp'|'portfolio'
+type CreationSort = 'newest'|'oldest'|'updated'|'size-desc'|'size-asc'|'type-asc'|'type-desc'
+type RandomOptions = CreationFilterOptions   // no paging — samples the whole filtered collection
+interface FeedOptions { limit?; page?; includeNsfw?; signal? }   // limit 1..48 default 24; page 1-based ≤1000
+```
+
+Combining two modes (or `trashed` with anything but the default listing)
+rejects with 400 `CONFLICTING_FILTERS`. `random` on the trash rejects with 400
+`RANDOM_NOT_SUPPORTED`; passing `random` to `list` is rejected client-side
+with the same code — `list` always returns a page.
+
+`flagNsfw` is owner-only (safe → NSFW escalation). `explainNsfw` and the two
+ref scores are cached on the row: the first call burns a vision-LLM pass
+(hence the `generate` scope), repeats are free.
 
 ## `client.folders`
 
 ```ts
 folders.list(arg?: AbortSignal | FolderListOptions): Promise<FolderPage>
-folders.create(input: { title, description? }, signal?): Promise<Folder>
-folders.update(folderId, patch: { title?, description? }, signal?): Promise<Folder>
+folders.create(input: { title, description?, groupId? }, signal?): Promise<Folder>   // max 500 folders
+folders.update(folderId, patch: FolderPatch, signal?): Promise<Folder>
 folders.delete(folderId, opts?: { trashContents?, signal? }): Promise<{ folderId, deleted }>
+
+folders.groups.list(signal?): Promise<FolderGroup[]>                    // sidebar (index) order
+folders.groups.create(title: string, signal?): Promise<FolderGroup>     // max 100 groups
+folders.groups.rename(groupId, title, signal?): Promise<FolderGroup>
+folders.groups.remove(groupId, signal?): Promise<{ groupId, deleted }>  // detaches member folders only
 
 interface FolderListOptions { limit?; beforeDate?; sort?: FolderSort; signal? }
 type FolderSort = 'index' | 'date-desc' | 'date-asc' | 'name-asc' | 'name-desc' | 'update-desc'
+interface FolderPatch {
+  title?: string;
+  description?: string;
+  groupId?: string | null;           // string = move into a group, null = detach
+  posterCreationId?: string | null;  // string = pin as poster, null = clear
+  isFavorite?: boolean;              // star/unstar in the sidebar
+}
+interface FolderGroup { groupId; title; sortIndex?; collapsed?; createdAt?; updatedAt? }
 ```
 
 `list` returns a page (newest first by default, `limit` 1..100 default 20) —
@@ -95,13 +173,60 @@ paginate with `nextBeforeDate`. The cursor is only emitted for the default and
 `date-desc` orderings: `beforeDate` filters on the creation date, so any other
 `sort` is honoured but comes back without `nextBeforeDate` — raise `limit`
 instead. The bare-`AbortSignal` call form (`folders.list(signal)`) still works.
+Hitting a cap answers 409 `FOLDER_LIMIT_REACHED` / `GROUP_LIMIT_REACHED`.
 
 ## `client.uploads`
 
 ```ts
 uploads.image(input: UploadInput): Promise<Creation>
-// UploadInput: { path? } | { data: Uint8Array|ArrayBuffer|Blob } | { base64 }, + filename?, contentType?, signal?
+uploads.checkDuplicate(md5: string, folderId?: string, signal?): Promise<DuplicateCheck>
+
+interface UploadInput {
+  path?; data?: Uint8Array|ArrayBuffer|Blob; base64?;   // exactly one source
+  filename?; contentType?;
+  croppedFromCreationId?;   // record as a CROP of a creation you own   ─┐ mutually
+  erasedFromCreationId?;    // record as an ERASE edit                  ─┘ exclusive
+  targetFolderId?;          // file the upload into this folder (writable only)
+  signal?;
+}
+interface DuplicateCheck { duplicate: boolean; existingCreationId: string | null; folderId: string | null }
 ```
+
+`checkDuplicate` is an advisory pre-flight (scope `read`): the upload itself
+still re-checks, so treat a `false` as a hint, not a lock. A `targetFolderId`
+you can't write to answers 403 `INVALID_FOLDER` and nothing is kept.
+
+## `client.stats`
+
+```ts
+stats.overview(signal?): Promise<StatsOverview>       // storage, counters, streak, smart counts, per-tool recents
+stats.generations(opts?: { days?: 30 | 90; signal? }): Promise<StatsGenerations>
+stats.top(signal?): Promise<StatsTop>                 // most-used refs (+ suggested config), styles, keywords
+```
+
+All three need only the `read` scope. `overview` and `top` are cache-backed —
+their `cache: { computedAt, ageSeconds, stale }` says how fresh the numbers
+are, and `stale: true` means a background refresh was kicked (re-fetch shortly).
+`generations` is a live aggregate memoized ~60 s per window; any `days` other
+than 30 or 90 is a 400. See [Stats & Wallet](Stats-and-Wallet).
+
+## `client.finance`
+
+```ts
+finance.wallet(signal?): Promise<FinanceWallet>              // tokens, creditUsd, tier, pending flags
+finance.tier(signal?): Promise<AccountTier>                  // effective tier + the 4 legs it's the max of
+finance.lock(signal?): Promise<WalletLockStatus>             // 'none' | 'active' | 'expiring-soon'
+finance.transactions(opts?: { limit?, page?, signal? }): Promise<TransactionPage>   // page 0-based; limit 5..50
+finance.balanceHistory(opts?: { limit?, signal? }): Promise<BalanceHistory>         // limit = DAYS 7..365, default 90
+finance.creditHistory(opts?: { limit?, signal? }): Promise<CreditHistory>           // limit = DAYS 7..365, default 90
+finance.creditSources(opts?: { days?, signal? }): Promise<CreditSources>            // days 1..365, default 30
+finance.tokenPrice(signal?): Promise<TokenPrice>             // scope `read`; 503 PRICE_UNAVAILABLE when no cache
+finance.tiers(signal?): Promise<TierInfo[]>                  // scope `read`; the public tier catalogue
+```
+
+Everything here is **read-only** and (except `tokenPrice` / `tiers`) requires
+a key minted with the opt-in `finance` scope — money mutations don't exist on
+the API-key surface at all. See [Stats & Wallet](Stats-and-Wallet).
 
 ## `client.cdn`
 
@@ -137,28 +262,40 @@ are rounded to whole pixels. `fetch` / `toBlob` / `toDataUrl` still accept a bar
 ```ts
 interface Account { userId; username?; creditUsd; tier; key: KeyContext }
 interface KeyContext { keyId; label; scopes: Scope[]; spendLimitUsd: number|null; spentUsd }
-type Scope = 'read' | 'generate' | 'manage' | 'publish'
+type Scope = 'read' | 'generate' | 'manage' | 'publish' | 'finance'
 
 interface QueueTicket { queueId; status: QueueStatus; costUsd? }   // costUsd present when a charge applied
 interface ApiErrorBody { error?; message?; [key: string]: unknown } // raw parsed error payload (err.details)
 
 interface GenerationResult extends Creation { queueId; costUsd? }
 interface Creation {
-  creationId; prompt?; toolKind?; style?; quality?; aiModel?;
-  cdnId?; downloadUrl?; width?; height?; isUploaded?; source?; nsfwRate?; creationDate?; raw?
+  creationId; prompt?; description?; toolKind?; style?; quality?; aiModel?;
+  cdnId?; downloadUrl?; width?; height?; isUploaded?; source?;
+  isCloned?; clonedFromCreationId?;         // single-creation fetches only
+  folderId?; inTrash?; isPublicShared?;     // owner rows
+  likes?; isLiked?; isOwner?;               // likes = total count; isLiked = the CALLING account
+  nsfwFlagged?; nsfwRate?; username?;       // username on feed / shared-folder rows
+  creationDate?; raw?
   // source: 'web' | 'sdk' | 'mcp' | 'api' — creation origin (SDK ≥ 2.0.1)
 }
 interface QueueState { queueId; status; costUsd?; creationId?; cdnId?; downloadUrl?; error?; createdAt?; completedAt? }
 type QueueStatus = 'pending'|'pendingCharge'|'processing'|'inProgress'|'completed'|'failed'|'cancelled'|'dismissed'|'timeout'|'expired'
 
-interface Folder { folderId; title?; description?; icon?; kind?; isPublicShared?; isShared?; posterCreationId?; createdAt?; updatedAt?; raw? }
-interface CreationPage { creations: Creation[]; nextBeforeDate? }
+interface Folder { folderId; title?; description?; icon?; kind?; isPublicShared?; isShared?; posterCreationId?; groupId?; isFavorite?; createdAt?; updatedAt?; raw? }
+interface CreationPage { creations: Creation[]; page?; limit?; count?; nextBeforeDate? }  // count = rows in THIS page
+interface FeedPage     { creations: Creation[]; page; limit; hasMore }
 interface FolderPage   { folders: Folder[]; nextBeforeDate? }
 type CdnRef = string | { cdnId?; outputCdnId?; downloadUrl? }
 type CreationRef = string | { creationId? }
 
 type AspectRatio = '1:1'|'16:9'|'9:16'|'4:3'|'3:4'|'3:2'|'2:3'
 ```
+
+The stats and finance payload types (`StatsOverview`, `StatsGenerations`,
+`StatsTop`, `FinanceWallet`, `AccountTier`, `WalletLockStatus`,
+`TransactionPage`, `BalanceHistory`, `CreditHistory`, `CreditSources`,
+`TokenPrice`, `TierInfo`) are all exported too — their fields are listed in
+[Stats & Wallet](Stats-and-Wallet).
 
 See [Error Handling](Errors) for the full error class table.
 For the underlying HTTP endpoints (any language), see [REST API](REST-API).

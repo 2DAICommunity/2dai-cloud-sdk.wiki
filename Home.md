@@ -22,19 +22,22 @@ await client.download(gen, { savePath: './fox' }); // → ./fox.jpg
 
 | Area | Namespace | Highlights |
 |---|---|---|
-| Generate | `client.generate` | `image`, `imageWithRefs`, `video` — auto-polls to completion |
-| Upload | `client.uploads` | bring your own image/gif/mp4 as a reference |
-| Cloud drive | `client.folders`, `client.creations` | folders, move, trash/restore, delete, publish/unpublish |
+| Generate | `client.generate` | `image`, `imageWithRefs` (incl. smart edit), `wallpaper`, `video`, `similar` — auto-polls to completion |
+| Upload | `client.uploads` | bring your own image/gif/mp4, file it into a folder, md5 dedup pre-flight |
+| Cloud drive | `client.folders`, `client.creations` | lenses + search, folders & groups, likes, bulk actions, trash/restore, publish, the public feed |
 | Download | `client.cdn` | authenticated bytes / file / Blob / data-URL |
+| Stats | `client.stats` | storage, streak, volume + spend, most-used refs |
+| Wallet (read-only) | `client.finance` | balance, tier, transactions — opt-in `finance` scope |
 | Account | `client.me()` | credit, tier, key scopes & spend |
 
 ## Pages
 
 - **[Getting Started](Getting-Started)** — install, get a key, first generation, config
-- **[Generating](Generating)** — images, aspect ratios, references, video, the queue
-- **[Uploads](Uploads)** — push local media into your library
-- **[Cloud Drive](Cloud-Drive)** — folders + organising creations
+- **[Generating](Generating)** — images, references, smart edit, wallpaper, video, the queue
+- **[Uploads](Uploads)** — push local media into your library, filing + dedup
+- **[Cloud Drive](Cloud-Drive)** — lenses, search, folders & groups, likes, bulk actions, the feed
 - **[Downloading](Downloading)** — the CDN wrapper
+- **[Stats & Wallet](Stats-and-Wallet)** — account analytics + read-only wallet data
 - **[Keys & Scopes](Keys-and-Scopes)** — scope matrix, spend caps, key hygiene
 - **[Error Handling](Errors)** — typed errors you can branch on
 - **[Troubleshooting](Troubleshooting)** — client-side codes, browser notes, retries & pagination
@@ -49,7 +52,8 @@ await client.download(gen, { savePath: './fox' }); // → ./fox.jpg
   `{ wait: false }` for the ticket.
 - **Credit.** API generations spend your account's USD credit exactly like the
   studio. A key can carry an optional spend cap.
-- **Scopes.** Keys are scoped: `read`, `generate`, `manage`, `publish`. The SDK
-  surfaces a `ScopeError` if a call needs a scope your key lacks.
+- **Scopes.** Keys are scoped: `read`, `generate`, `manage`, `publish`, plus
+  the opt-in read-only `finance`. The SDK surfaces a `ScopeError` if a call
+  needs a scope your key lacks.
 - **Not on JavaScript?** Everything here is plain HTTP — see the
   **[REST API](REST-API)** page for endpoints, payloads and curl examples.

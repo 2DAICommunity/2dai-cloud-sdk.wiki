@@ -159,16 +159,30 @@ All three submit endpoints return the same shape:
 | `negativePrompt` | | string | — | ≤ 2000 chars |
 | `enhanced` | | boolean | `false` | rewrite the prompt with TIXI (the 2DAI prompt agent) before generating; ~2 s, no extra credit. Your text stays in `prompt`, the rewrite lands in `finalPrompt` |
 | `allowNSFW` | | boolean | `false` | requires the tier that permits it |
-| `refCreationIds` | | string[] | — | up to 3 |
+| `refCreationIds` | | string[] | — | up to 3 (strict — see below) |
 | `clientToken` | | string | derived | idempotency; `[0-9a-f]{1,64}` |
+
+### Reference caps (strict)
+
+Every tool caps its reference list, and the caps are enforced **strictly**:
+exceeding one is a `400 { "error": "TOO_MANY_REFS", "max": …, "got": … }`
+before any charge, rather than a silent trim.
+
+| Endpoint / tool | Max refs |
+|---|---|
+| `generate/image` (`refCreationIds`) | 3 |
+| `face-ref` / `character-ref` | 6 |
+| `style-transfer` | 3 |
+| `smart-edit` | 4 (refs[0] = the image to edit) |
+| `generate/wallpaper` (`refCreationIds`) | 3 |
 
 ### `POST /v1/generate/image-with-refs` — scope `generate`
 
 | Field | Req | Type | Notes |
 |---|---|---|---|
-| `tool` | ✅ | enum | `face-ref` \| `character-ref` \| `style-transfer` |
-| `refCreationIds` | ✅ | string[] | ≥ 1; up to 6 for the ref tools, 3 for style transfer |
-| `prompt` | ✅ | string | required in practice for all three tools |
+| `tool` | ✅ | enum | `face-ref` \| `character-ref` \| `style-transfer` \| `smart-edit` |
+| `refCreationIds` | ✅ | string[] | ≥ 1; per-tool caps above. `smart-edit`: refs[0] is the image to **edit**, further refs are visual support |
+| `prompt` | ✅ | string | required in practice for all tools; for `smart-edit` it is the edit instruction |
 | `quality`, `width`, `height`, `allowNSFW`, `clientToken` | | | as above |
 | `extractionDirective` | | enum | style-transfer only: `style` (default) \| `composition` \| `styleAndComposition` |
 
@@ -178,7 +192,24 @@ All three submit endpoints return the same shape:
 > two-step TIXI pass of its own.
 
 Endpoint-specific errors: `400 INVALID_TOOL`, `400 REFS_REQUIRED`,
-`403 TOOL_NOT_ALLOWED_FOR_TIER`, `400 INVALID_EXTRACTION_DIRECTIVE`.
+`400 TOO_MANY_REFS` (with `max` / `got`), `403 TOOL_NOT_ALLOWED_FOR_TIER`,
+`400 INVALID_EXTRACTION_DIRECTIVE`.
+
+### `POST /v1/generate/wallpaper` — scope `generate`
+
+Wallpaper-resize: expand a stored creation into a wallpaper dimension.
+
+| Field | Req | Type | Notes |
+|---|---|---|---|
+| `inputCreationId` | ✅ | string | the creation to expand/resize |
+| `dimension` | ✅ | string | `standard` \| `photo` \| `widescreen` \| `ultrawide` — drives the price; unknown values are rejected (fail-closed) |
+| `refCreationIds` | | string[] | up to 3 extra soft-conditioning refs |
+| `prompt` | | string | optional guidance for the expansion |
+| `allowNSFW`, `clientToken` | | | as above |
+
+Quality is forced to **Ultra** server-side (there is no quality field), same
+as the studio's tool. Endpoint-specific errors: `400 INPUT_CREATION_REQUIRED`,
+`400 MISSING_DIMENSION`, `400 TOO_MANY_REFS`.
 
 ### `POST /v1/generate/video` — scope `generate`
 
@@ -244,33 +275,91 @@ Settled rows past your newest ~200 are eventually moved to an archive
 (never deleted); this endpoint reads the archive transparently, so a stored
 `queueId` keeps resolving with its terminal status and `creationId`.
 
+### `POST /v1/queue/:queueId/cancel` — scope `generate`
+
+Stop a generation that is still **pending** — the charge is refunded and the
+queue slot released:
+
+```json
+{ "queueId": "…", "status": "cancelled" }
+```
+
+Once a worker has picked the job up there is no abort hook:
+`409 { "error": "NOT_PENDING", "status": "processing" }` with the current
+status. The race is benign — either you cancelled in time and were refunded,
+or the generation completes and you keep it. `404 QUEUE_ITEM_NOT_FOUND` for
+unknown ids, `403` when the item isn't yours.
+
 ---
 
 ## Creations
 
 ### `GET /v1/creations` — scope `read`
 
-Query: `limit` (default 20, max 100) · `beforeDate` (cursor) ·
-`folderId` (`__root__` = ungrouped) · `trashed` (`1`/`true`/`yes`) ·
-`usedRef` (a creation id — only creations BUILT FROM it: any reference slot
-or lineage parent counts, clone families expanded; `400 INVALID_USED_REF` on
-a malformed id).
+The full listing engine — the same lenses and filters the studio's cloud
+drive uses. `POST /v1/creations` mirrors it exactly with the params in a JSON
+body, for when you'd rather keep search text out of URLs and proxy logs.
+
+**Modes** — pick at most one; combining two is a
+`400 { "error": "CONFLICTING_FILTERS" }`:
+
+| Param | Values | Lens |
+|---|---|---|
+| *(none)* | `folderId` (`__root__` = ungrouped) · `trashed` (`1`/`true`/`yes`) | the default flat listing |
+| `activity` | `all` \| `history` \| `uploaded` \| `likes` \| `public` \| `trash` \| `sdk` \| `mcp` \| `portfolio` | the studio's fixed collections |
+| `smart` | `faces` \| `videos` \| `crop` \| `alpha` \| `favorites` | smart collections (`favorites` = creations inside starred folders) |
+| `sharedFolderId` | a folder id | a folder shared **with** you (view access) |
+
+**Cross-cutting params** — compose with any mode:
+
+| Param | Notes |
+|---|---|
+| `search` | whole-word AND over descriptions + tags; a trailing `*` makes a token a prefix (`cur*`); ≤ 128 chars / 8 tokens |
+| `sort` | `newest` (default) \| `oldest` \| `updated` \| `size-desc` \| `size-asc` \| `type-asc` \| `type-desc` |
+| `ratioFilter` | `square` \| `landscape` \| `portrait`, or a comma set (`square,portrait`); unknown ids are dropped |
+| `from` / `to` | date range — ISO string or epoch ms |
+| `hideFiled` | `1` — exclude creations already filed into a folder (history/uploaded/likes/sdk/mcp lenses only) |
+| `usedRef` | a creation id — only creations BUILT FROM it: any reference slot or lineage parent counts, clone families expanded; `400 INVALID_USED_REF` on a malformed id |
+| `blockNSFW` | `1` — exclude NSFW-flagged rows (your account-level preference applies regardless) |
+| `random` | `1` — return `{ "creation": Row \| null }` instead of a page: ONE uniformly-sampled creation from the whole filtered collection. Not available on the trash (`400 RANDOM_NOT_SUPPORTED`) |
+| `limit` / `page` / `beforeDate` | `limit` 1..100 default 20 · `page` 1-based · `beforeDate` cursor |
 
 ```json
 {
   "creations": [{
-    "creationId": "…", "prompt": "…", "toolKind": "image-gen",
-    "style": "…", "quality": "high", "aiModel": "gen7.1",
+    "creationId": "…", "prompt": "…", "description": "…",
+    "toolKind": "image-gen", "style": "…", "quality": "high", "aiModel": "gen7.1",
     "outputCdnId": "…", "downloadUrl": "/cdn/file/…",
     "width": 2048, "height": 2048,
-    "isUploaded": false, "source": "sdk", "creationDate": "…"
+    "isUploaded": false, "source": "sdk", "creationDate": "…",
+    "folderId": "…", "inTrash": false, "isPublicShared": false,
+    "likes": 3, "isLiked": true, "isOwner": true,
+    "nsfwFlagged": false, "nsfwRate": 0.1, "username": "…"
   }],
+  "page": 1, "limit": 20, "count": 20,
   "nextBeforeDate": "…"
 }
 ```
 
-`nextBeforeDate` is present only when a further page may exist — feed it back as
-`beforeDate` to paginate. `source` is `web` (studio), `sdk`, `mcp` or `api`.
+`count` is the rows in **this** page, not the collection total.
+`nextBeforeDate` is present only while a further page may exist **and** the
+rows are in newest-first date order (the default `sort`, no relevance-ranked
+search) — feed it back as `beforeDate`; for any other ordering, page with
+`page`. `prompt`, `nsfwRate` and `folderId` are owner-only; `likes` is the
+total count and `isLiked` is whether *your* account liked the row. `source`
+is `web` (studio), `sdk`, `mcp` or `api`.
+
+### `GET /v1/feed` — scope `read`
+
+The cross-user public feed, newest-published first. Query: `limit` (1..48,
+default 24) · `page` (1-based, ≤ 1000) · `includeNsfw` (`1` to include
+flagged rows).
+
+```json
+{ "creations": [ … ], "page": 1, "limit": 24, "hasMore": true }
+```
+
+Rows are the same shape as above; rows you don't own hide their prompts.
 
 ### `GET /v1/creations/:id` — scope `read`
 
@@ -300,6 +389,37 @@ cost, but the upload tier + storage-quota gates apply. Clone-specific codes:
 `409 CREATION_HAS_NO_MEDIA`, `403 UPLOAD_NOT_ALLOWED_FOR_TIER`,
 `413 STORAGE_QUOTA_EXCEEDED`.
 
+### Likes, bulk actions, reorder — scope `manage`
+
+| Endpoint | Body | Returns |
+|---|---|---|
+| `POST /v1/creations/:id/like` | `{ "liked": true \| false }` | `{ liked, likeCount, changed }` |
+| `POST /v1/creations/reorder` | `{ "creationIds": [ … ] }` (≤ 1000) | `{ reordered }` |
+| `POST /v1/creations/batch` | `{ "action": "trash" \| "untrash" \| "delete", "ids": [ … ] }` (≤ 1000) | `{ action, requested, processed, skipped }` |
+
+`like` is an idempotent **SET**, not a toggle — retries are safe, and
+`changed: false` means the state already matched. Any live creation is
+likeable; trashed/deleted rows answer `410`. `reorder` stamps
+`creationIds[i]` with sort index `i` (ids you don't own are silently
+skipped). `batch` is owner-only; rows whose state doesn't fit the action are
+counted in `skipped` — `delete` requires rows already in trash.
+
+### NSFW + reference tooling
+
+| Endpoint | Scope | Returns |
+|---|---|---|
+| `POST /v1/creations/:id/flag-nsfw` | `manage` | `{ nsfwFlagged: true, nsfwManual: "nsfw", nsfwRate }` |
+| `POST /v1/creations/:id/explain-nsfw` | `generate` | `{ explanation, cached, nsfwRate, nsfwThreshold }` |
+| `POST /v1/creations/:id/score-face-ref` | `generate` | `{ score, scoredAt, cached }` |
+| `POST /v1/creations/:id/score-character-ref` | `generate` | `{ score, scoredAt, cached }` |
+
+All four are owner-only. `flag-nsfw` is a manual safe → NSFW escalation (the
+reverse direction isn't exposed here) and flips the CDN gate immediately.
+The other three are **cached on the row**: the first call burns a vision-LLM
+pass (hence the `generate` scope), repeats answer from the stored result with
+`cached: true`. Codes: `400 NOT_FLAGGED` (explain on a clean row),
+`422 SCORE_PARSE_FAILED`, `503` = the LLM pass didn't land — retry later.
+
 ### Publishing — scope `publish`
 
 | Endpoint | Returns |
@@ -317,13 +437,20 @@ your own generations.
 
 ### `POST /v1/uploads` — scope `generate`
 
-`multipart/form-data` with a single file field named **`file`**. Optional text
-fields: `targetFolderId`, `croppedFromCreationId`, `erasedFromCreationId`.
+`multipart/form-data` with a single file field named **`file`**, plus optional
+text fields:
+
+| Field | Meaning |
+|---|---|
+| `targetFolderId` | file the upload straight into this folder (instead of the drive root). Must be a folder you can write to — yours, or shared with you with editor rights; system folders excluded. Otherwise `403 INVALID_FOLDER` and the upload is discarded. The duplicate check below is scoped to this folder |
+| `croppedFromCreationId` | record the upload as a **crop** of a creation you own (images only) |
+| `erasedFromCreationId` | record the upload as an **erase** edit — mutually exclusive with `croppedFromCreationId` |
 
 ```bash
 curl -X POST https://dapp.2dai.io:444/v1/uploads \
   -H "Authorization: Bearer $TWODAI_API_KEY" \
-  -F "file=@./ref.jpg"
+  -F "file=@./ref.jpg" \
+  -F "targetFolderId=$FOLDER_ID"
 ```
 
 Accepted types: JPEG, PNG, WebP, GIF, MP4 (video uploads are tier-gated).
@@ -332,9 +459,22 @@ Per-account size cap applies (10 MB on the base tier).
 Returns the created creation object directly (not wrapped).
 
 Notable errors: `400 NO_FILE`, `400 INVALID_MIME`, `403 UPLOAD_NOT_ALLOWED_FOR_TIER`,
-`403 VIDEOS_NOT_ALLOWED`, `403 NSFW_REJECTED`, `413 FILE_TOO_LARGE`,
-`413 STORAGE_QUOTA_EXCEEDED`, `409 DUPLICATE_IN_FOLDER` (identical bytes already
-in that folder), `429 UPLOAD_IN_PROGRESS`.
+`403 VIDEOS_NOT_ALLOWED`, `403 NSFW_REJECTED`, `403 INVALID_FOLDER`,
+`413 FILE_TOO_LARGE`, `413 STORAGE_QUOTA_EXCEEDED`, `409 DUPLICATE_IN_FOLDER`
+(identical bytes already in that folder), `429 UPLOAD_IN_PROGRESS`.
+
+### `GET /v1/uploads/check-duplicate` — scope `read`
+
+Advisory pre-flight dedup: does a creation with this content hash already
+exist? Query: `md5` (32 hex chars — the md5 of the file bytes) · `folderId`
+(optional; omit to check the drive root).
+
+```json
+{ "duplicate": true, "existingCreationId": "…", "folderId": "…" }
+```
+
+Saves the full upload round-trip, but the upload itself still re-checks — a
+concurrent upload can race a `false`, so treat it as a hint, not a lock.
 
 ---
 
@@ -343,17 +483,22 @@ in that folder), `429 UPLOAD_IN_PROGRESS`.
 | Endpoint | Scope | Body / query | Returns |
 |---|---|---|---|
 | `GET /v1/folders` | `read` | `limit` (default 20, max 100) · `beforeDate` (cursor) · `sort` | `{ folders: [...], nextBeforeDate }` |
-| `POST /v1/folders` | `manage` | `{ title, description? }` — title ≤ 40, description ≤ 500 | `{ folder }` |
-| `PATCH /v1/folders/:id` | `manage` | `{ title?, description? }` — at least one | `{ folder }` |
+| `POST /v1/folders` | `manage` | `{ title, description?, groupId? }` — title ≤ 40, description ≤ 500; `groupId` must be one of your groups | `{ folder }` |
+| `PATCH /v1/folders/:id` | `manage` | `{ title?, description?, groupId?, posterCreationId?, isFavorite? }` — at least one. `groupId`: string sets the group, `null` detaches. `posterCreationId`: string pins the poster, `null` clears. `isFavorite`: boolean | `{ folder }` |
 | `DELETE /v1/folders/:id` | `manage` | `?trashContents=1` also trashes the contents | `{ folderId, deleted: true }` |
 
-Folder shape:
+An account holds up to **500 folders** — `409 FOLDER_LIMIT_REACHED` past the
+cap. Folder shape:
 
 ```json
 { "folderId": "…", "title": "…", "description": "…", "icon": "…",
   "kind": "private", "isPublicShared": false, "isShared": false,
-  "posterCreationId": "…", "createdAt": "…", "updatedAt": "…" }
+  "posterCreationId": "…", "groupId": "…", "isFavorite": false,
+  "createdAt": "…", "updatedAt": "…" }
 ```
+
+`groupId` is absent when the folder is ungrouped; `isFavorite` marks the
+sidebar star (starred folders feed the `smart=favorites` lens).
 
 The list is newest-first by `createdAt` by default, and `nextBeforeDate` is
 present only when a further page may exist — feed it back as `beforeDate`, same
@@ -371,6 +516,118 @@ back a cursor that silently corrupts the sequence, would be the worse contract.
 Errors: `400 INVALID_TITLE` (with `maxLength`), `400 NO_UPDATES`,
 `400 FIXED_KIND_PROTECTED` (system folders can't be renamed or deleted),
 `404 NOT_FOUND`, `403 NOT_AUTHORIZED`.
+
+### Folder groups
+
+Groups are the collapsible sections the studio's cloud-drive sidebar
+organises collections into. They hold folders, never creations directly:
+
+| Endpoint | Scope | Body | Returns |
+|---|---|---|---|
+| `GET /v1/folder-groups` | `read` | — | `{ groups: [...] }` — sidebar order |
+| `POST /v1/folder-groups` | `manage` | `{ title }` | `{ group }` |
+| `PATCH /v1/folder-groups/:id` | `manage` | `{ title }` | `{ group }` |
+| `DELETE /v1/folder-groups/:id` | `manage` | — | `{ groupId, deleted: true }` |
+
+Group shape: `{ groupId, title, sortIndex, collapsed, createdAt, updatedAt }`.
+An account holds up to **100 groups** (`409 GROUP_LIMIT_REACHED`). Deleting a
+group only **detaches** its member folders back to the ungrouped pane —
+folders and creations are never deleted through this route. Move folders in
+and out via `PATCH /v1/folders/:id` with `groupId`.
+
+---
+
+## Stats
+
+Read-only account analytics, all scope `read`. `overview` and `top` are
+served from a server-side cache; their `cache` block
+(`{ computedAt, ageSeconds, stale }`) says how fresh the numbers are —
+`stale: true` means a background refresh was kicked, re-fetch shortly.
+
+### `GET /v1/stats/overview`
+
+```json
+{
+  "storage": { "usedBytes": 0, "quotaBytes": 0, "imageBytes": 0,
+               "videoBytes": 0, "uploadBytes": 0, "trashBytes": 0 },
+  "counters": { "totalCreations": 0, "weekCreations": 0, "weekDelta": 0,
+                "privateFolders": 0, "sharedFolders": 0,
+                "favoriteFolders": 0, "trashCreations": 0 },
+  "streak": { "days": 0 },
+  "smartSummaries": [{ "id": "faces", "count": 0 }],
+  "toolsRecent": { "image-gen": { "total": 0, "recentIds": ["…"] } },
+  "cache": { "computedAt": "…", "ageSeconds": 12, "stale": false }
+}
+```
+
+### `GET /v1/stats/generations?days=30|90`
+
+Generation volume + spend over the window (any other `days` is a 400); a live
+aggregate memoized ~60 s per window:
+
+```json
+{
+  "days": 30,
+  "totals": { "count": 0, "costUsd": 0 },
+  "byDay": [{ "day": "2026-08-01", "count": 0, "costUsd": 0 }],
+  "byTool": [{ "toolKind": "image-gen", "count": 0, "costUsd": 0 }],
+  "bySource": { "machine": { "count": 0, "costUsd": 0 },
+                "studio":  { "count": 0, "costUsd": 0 } }
+}
+```
+
+`machine` is work made through keys (SDK / MCP / raw REST); `studio` is the
+web app.
+
+### `GET /v1/stats/top`
+
+Most-used references (with the config the studio would suggest for each),
+styles and keywords:
+
+```json
+{
+  "topRefs": [{ "referenceCreationId": "…", "useCount": 0,
+                "suggestedTool": "character-ref", "latestUsedAt": "…",
+                "suggestedConfig": { "quality": "high", "style": null,
+                                     "motionStyle": null, "requestedDuration": null,
+                                     "isEnhanced": false, "frameInterpolation": false } }],
+  "topStyles": [{ "style": "…", "count": 0 }],
+  "topKeywords": [{ "tag": "…", "count": 0 }],
+  "cache": { "computedAt": "…", "ageSeconds": 12, "stale": false }
+}
+```
+
+---
+
+## Wallet & tiers (read-only)
+
+The money family is **read-only by construction**: no deposit, withdraw, swap
+or lock operation exists anywhere on the API-key surface — those live in the
+dashboard. The wallet reads require the opt-in `finance` scope (never in the
+mint defaults); the two catalogue reads only need `read`.
+
+### Scope `read`
+
+| Endpoint | Returns |
+|---|---|
+| `GET /v1/tiers` | `{ tiers: [{ key, name, valueUSD, icon?, color?, settings? }, …] }` — the public tier catalogue |
+| `GET /v1/token/price` | `{ usdPrice, asOf, staleMs }` — the cached $2DAI quote (machine calls never trigger a live refresh). `503 PRICE_UNAVAILABLE` when no cache exists yet |
+
+### Scope `finance`
+
+| Endpoint | Query | Returns |
+|---|---|---|
+| `GET /v1/wallet` | — | `{ tokens, creditUsd, tier, pendingWithdrawal, pendingSwap, lockActive }` |
+| `GET /v1/account/tier` | — | `{ effective, legs: { db, watermark, holdWatermark, dynamic } }` — the effective tier is the max of the 4 legs |
+| `GET /v1/wallet/lock` | — | `{ kind: "none" }`, or `{ kind: "active" \| "expiring-soon", lock, remainingMs }` |
+| `GET /v1/wallet/transactions` | `limit` (5..50, default 20) · `page` (**0-based**) | `{ transactions: [{ id, type, status, asset, amount, hash, date, processedDate, counterparty, reason, needsAdminReview, secondaryUsd }], page, pageSize, hasMore }` |
+| `GET /v1/wallet/balance-history` | `limit` = days (7..365, default 90) | `{ currentBalance, airdropUsdCredit, points: [{ date, balance, delta, type }] }` |
+| `GET /v1/wallet/credit-history` | `limit` = days (7..365, default 90) | `{ currentCredit, tokenBalance, points: [{ date, balance, delta, type }] }` |
+| `GET /v1/wallet/credit/sources` | `days` (1..365, default 30) | `{ days, accruedUsd, bonusesUsd, swappedUsd, spentUsd }` |
+
+`amount` is a magnitude — the direction comes from `type`. `secondaryUsd` is
+set on swap rows only. A key without the scope gets
+`403 { "error": "MISSING_SCOPE", "requiredScope": "finance", "scopes": [ … ] }`.
 
 ---
 
@@ -405,7 +662,13 @@ that owns them. `404` for unknown ids, `403` when the key may not see that file.
 
 - **Pending generations** are capped per tier (4 on the base tier) —
   `409 QUEUE_LIMIT_REACHED` when you exceed it. Poll and retry.
-- **Pagination** — `limit` maxes out at 100.
+- **Pagination** — `limit` maxes out at 100 (48 on the feed; 50 on wallet
+  transactions).
+- **References** are capped per tool (strict `400 TOO_MANY_REFS` — see the
+  caps table above).
+- **Bulk** — `reorder` and `batch` take at most 1000 ids per call.
+- **Drive** — 500 folders and 100 folder groups per account
+  (`409 FOLDER_LIMIT_REACHED` / `GROUP_LIMIT_REACHED`).
 - **JSON bodies** are capped at 5 MB; prompts at 2000 characters.
 - **Idempotency** — submits carry a `clientToken`. Re-sending an identical call
   within a few seconds returns `409 IDEMPOTENT_RETRY` instead of charging twice.

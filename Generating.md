@@ -79,10 +79,56 @@ await client.generate.imageWithRefs({
   refCreationIds: [styleImageId],
   extractionDirective: 'style', // optional, style-transfer only
 });
+
+// smart-edit: refs[0] is the image to EDIT, the prompt is the instruction
+await client.generate.imageWithRefs({
+  tool: 'smart-edit',
+  prompt: 'remove the crowd in the background, keep the lighting',
+  refCreationIds: [gen.creationId],   // + up to 3 supporting refs
+});
 ```
 
-`tool` is one of `'face-ref'`, `'character-ref'`, `'style-transfer'`. Some tools
-are tier-gated — a `TierError` tells you if your tier can't use one.
+`tool` is one of `'face-ref'`, `'character-ref'`, `'style-transfer'`,
+`'smart-edit'`. Some tools are tier-gated — a `TierError` tells you if your
+tier can't use one.
+
+**Smart edit** edits an existing image in place of generating a fresh one:
+`refCreationIds[0]` is the image to edit, the `prompt` is the edit
+instruction, and up to 3 more refs can ride along as visual support (a
+logo to insert, a garment to borrow…).
+
+### Reference caps
+
+Each tool caps its reference list, and the caps are **strict** — exceeding one
+rejects with a 400 `TOO_MANY_REFS` (carrying `max` and `got`) before anything
+is charged, rather than silently dropping the extras:
+
+| Tool | Max refs |
+|---|---|
+| `generate.image` (`refCreationIds`) | 3 |
+| `face-ref` / `character-ref` | 6 |
+| `style-transfer` | 3 |
+| `smart-edit` | 4 (refs[0] = the image to edit) |
+| `generate.wallpaper` (`refCreationIds`) | 3 |
+
+## Wallpaper-resize
+
+Expand a stored creation into a wallpaper dimension — the same tool as the
+studio's wallpaper maker. Quality is always **Ultra** (there is no quality
+picker), and the `dimension` is what drives the price:
+
+```ts
+const wall = await client.generate.wallpaper({
+  inputCreationId: gen.creationId,
+  dimension: 'widescreen',        // 'standard' | 'photo' | 'widescreen' | 'ultrawide'
+  prompt: 'extend the sky',       // optional guidance for the expansion
+  refCreationIds: [refId],        // optional, up to 3 extra soft refs
+});
+```
+
+An unknown `dimension` is rejected (fail-closed) rather than priced at a
+default. Wallpaper outputs are the one generated kind `generate.similar`
+can't re-run — their pricing dimension isn't stored on the creation.
 
 ## Video
 
@@ -171,10 +217,27 @@ await client.queue.waitFor(ticket.queueId).catch(() => {});
 
 ## Cancellation
 
-Pass an `AbortSignal` to stop waiting (the queued job keeps running server-side):
+Two different things answer to "cancel", and they do different jobs:
+
+**Stop waiting** — pass an `AbortSignal`. The queued job keeps running
+server-side; you just stop polling it:
 
 ```ts
 const ctrl = new AbortController();
 setTimeout(() => ctrl.abort(), 10_000);
 const gen = await client.generate.image({ prompt: '…' }, { signal: ctrl.signal });
 ```
+
+**Cancel the job itself** — `queue.cancel`. While a ticket is still
+**pending** (no worker has picked it up), the server can withdraw it: the
+charge is refunded and the queue slot released:
+
+```ts
+const ticket = await client.generate.image({ prompt: '…' }, { wait: false });
+await client.queue.cancel(ticket.queueId);   // → { queueId, status: 'cancelled' }
+```
+
+Once a worker has the job there is no abort hook — `cancel` answers 409
+`NOT_PENDING` with the current status in `err.details.status`. That makes the
+race benign: either you cancelled in time and were refunded, or the generation
+completes and you keep it. Needs the `generate` scope, same as the submit.

@@ -31,6 +31,39 @@ await client.uploads.image({ base64: '...', filename: 'ref.jpg', contentType: 'i
 (`Uint8Array | ArrayBuffer | Blob`), or `base64`. `filename` and `contentType`
 are optional (inferred when possible).
 
+## File it into a folder
+
+By default an upload lands unfiled at the drive root. `targetFolderId` files
+it **directly into a folder** instead — no separate `move` call, and the
+duplicate check (below) is scoped to that folder:
+
+```ts
+const folder = await client.folders.create({ title: 'Refs' });
+const up = await client.uploads.image({ path: './ref.jpg', targetFolderId: folder.folderId });
+up.folderId;   // folder.folderId
+```
+
+The folder must be one you can write to — your own, or one shared with you
+with editor rights (system folders are excluded). Anything else answers 403
+`INVALID_FOLDER` and the upload is discarded, not filed at the root.
+
+## Record an edit (lineage)
+
+If the file you're uploading is an edit of a creation you already own — a crop
+you made locally, a background you erased — say so, and the platform links the
+two:
+
+```ts
+await client.uploads.image({ path: './cropped.png', croppedFromCreationId: original.creationId });
+await client.uploads.image({ path: './cutout.png', erasedFromCreationId: original.creationId });
+```
+
+The two fields are **mutually exclusive** (an upload is one kind of edit), and
+both are images-only, on creations you own. The new creation counts as
+lineage of the original — it shows up in `creations.list({ usedRef: original })`
+— and is filed with the studio's crop / erase edits (crops feed the `crop`
+smart collection, erase cut-outs with real transparency feed `alpha`).
+
 ## Use it as a reference
 
 ```ts
@@ -50,4 +83,27 @@ await client.generate.imageWithRefs({
 The server de-duplicates uploads **per folder by content hash**: sending the
 exact same pixels into the same folder returns `409 DUPLICATE_IN_FOLDER`
 (a `ValidationError`). Re-uploading the same file into a *different* folder is
-fine, as is uploading different bytes.
+fine, as is uploading different bytes. With `targetFolderId`, the check runs
+against that folder.
+
+`checkDuplicate` asks the question **before** you pay for the transfer — an
+md5 of the file bytes instead of the file itself:
+
+```ts
+import { createHash } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+
+const bytes = await readFile('./ref.jpg');
+const md5 = createHash('md5').update(bytes).digest('hex');
+
+const probe = await client.uploads.checkDuplicate(md5, folder.folderId);
+// { duplicate: true, existingCreationId: '…', folderId: '…' } — or duplicate: false
+if (!probe.duplicate) {
+  await client.uploads.image({ data: bytes, filename: 'ref.jpg', targetFolderId: folder.folderId });
+}
+```
+
+Omit `folderId` to check against the drive root. The probe only needs the
+`read` scope, and it is **advisory**: the upload itself still re-checks, so a
+concurrent upload can race your `false` — treat it as a hint that saves the
+round-trip, not a lock.

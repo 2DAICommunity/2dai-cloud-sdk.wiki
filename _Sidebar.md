@@ -6,6 +6,7 @@
 - [Uploads](Uploads)
 - [Cloud Drive](Cloud-Drive)
 - [Downloading](Downloading)
+- [Stats & Wallet](Stats-and-Wallet)
 - [Keys & Scopes](Keys-and-Scopes)
 - [Error Handling](Errors)
 - [Troubleshooting](Troubleshooting)

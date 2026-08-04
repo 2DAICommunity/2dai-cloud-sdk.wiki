@@ -11,10 +11,11 @@ to **20 active keys**.
 
 | Scope | Unlocks |
 |---|---|
-| `read` | `me()`, `creations.list/get`, `queue.get/waitFor`, `folders.list`, all `cdn.*` downloads |
-| `generate` | `generate.image/imageWithRefs/video`, `uploads.image` |
-| `manage` | `creations.move/trash/restore/delete`, `folders.create/update/delete` |
+| `read` | `me()`, `creations.list/random/feed/get`, `queue.get/waitFor`, `folders.list`, `folders.groups.list`, `uploads.checkDuplicate`, `stats.*`, `finance.tokenPrice/tiers`, all `cdn.*` downloads |
+| `generate` | `generate.*` (image / refs / wallpaper / video / similar), `uploads.image`, `queue.cancel`, `creations.explainNsfw/scoreFaceRef/scoreCharacterRef` (their first, uncached call burns an LLM pass) |
+| `manage` | `creations.move/trash/restore/delete/clone/like/flagNsfw/reorder/batch`, `folders.create/update/delete`, `folders.groups.create/rename/remove` |
 | `publish` | `creations.publish/unpublish` |
+| `finance` | `finance.wallet/tier/lock/transactions/balanceHistory/creditHistory/creditSources` — read-only wallet data, **off by default** (see below) |
 
 Calling a method your key doesn't cover throws a **`ScopeError`**
 (HTTP 403, `MISSING_SCOPE`) carrying `requiredScope` and the key's actual
@@ -23,6 +24,32 @@ Calling a method your key doesn't cover throws a **`ScopeError`**
 ```
 403 { error: 'MISSING_SCOPE', requiredScope: 'generate', scopes: ['read'] }
 ```
+
+## The `finance` scope
+
+`finance` unlocks the read side of your wallet — balance, tier, staking lock,
+transaction history, balance/credit charts, credit sources. It exists as its
+own scope because that data is more sensitive than your creation library, so
+it follows two deliberate rules:
+
+- **Opt-in, never default.** The key dialog never pre-selects it — a key only
+  carries `finance` if you ticked it at mint time. Your existing keys don't
+  gain it retroactively either; mint a new key when you want it.
+- **Read-only, structurally.** There is no deposit, withdraw, swap or lock
+  operation anywhere on the API-key surface — money mutations live in the
+  dashboard, behind its own confirmations. A leaked `finance` key can
+  therefore *see* your numbers, but there is no call it could make to move
+  funds.
+
+Two reads are deliberately outside the scope: `finance.tiers()` (the public
+tier catalogue) and `finance.tokenPrice()` (the cached $2DAI quote) carry no
+account data and only need `read`.
+
+```
+403 { error: 'MISSING_SCOPE', requiredScope: 'finance', scopes: ['read','generate'] }
+```
+
+The namespaces are documented in depth in [Stats & Wallet](Stats-and-Wallet).
 
 ## Spend caps
 

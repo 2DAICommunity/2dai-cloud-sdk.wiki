@@ -22,10 +22,14 @@ The whole process happens in the 2DAI dashboard:
      `laptop agent`). Labels are how you'll tell keys apart in the
      **Usage** tab later.
    - **Scopes** — what this key is allowed to do (least privilege wins):
-     - `read` — list creations/folders, read queue status, download
+     - `read` — list/search creations & folders, read queue status, stats,
+       download
      - `generate` — run generations + upload media
-     - `manage` — organise the drive (move, trash, restore, delete, folders)
+     - `manage` — organise the drive (move, like, trash, restore, delete,
+       folders & groups)
      - `publish` — publish / unpublish to the public feed
+     - `finance` — read-only wallet data; off by default, and it can never
+       move funds (see [Keys & Scopes](Keys-and-Scopes#the-finance-scope))
    - **Spend cap** *(optional)* — a per-key USD ceiling. Your account credit
      is always the real limit; the cap just stops one key from spending more
      than you allow.
