@@ -7,6 +7,7 @@
 - [Cloud Drive](Cloud-Drive)
 - [Downloading](Downloading)
 - [Stats & Wallet](Stats-and-Wallet)
+- [About the Models](About-the-Models)
 - [Keys & Scopes](Keys-and-Scopes)
 - [Error Handling](Errors)
 - [Troubleshooting](Troubleshooting)

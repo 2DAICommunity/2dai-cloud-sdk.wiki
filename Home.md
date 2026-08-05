@@ -38,6 +38,7 @@ await client.download(gen, { savePath: './fox' }); // → ./fox.jpg
 - **[Cloud Drive](Cloud-Drive)** — lenses, search, folders & groups, likes, bulk actions, the feed
 - **[Downloading](Downloading)** — the CDN wrapper
 - **[Stats & Wallet](Stats-and-Wallet)** — account analytics + read-only wallet data
+- **[About the Models](About-the-Models)** — Gen 7.1 stack, 2DAI❤️ART, private cloud
 - **[Keys & Scopes](Keys-and-Scopes)** — scope matrix, spend caps, key hygiene
 - **[Error Handling](Errors)** — typed errors you can branch on
 - **[Troubleshooting](Troubleshooting)** — client-side codes, browser notes, retries & pagination
@@ -57,3 +58,6 @@ await client.download(gen, { savePath: './fox' }); // → ./fox.jpg
   needs a scope your key lacks.
 - **Not on JavaScript?** Everything here is plain HTTP — see the
   **[REST API](REST-API)** page for endpoints, payloads and curl examples.
+- **Proprietary Gen 7.1 stack on 2DAI's private cloud** — same weights the
+  studio uses, not resold third-party access. See
+  **[About the Models](About-the-Models)**.
