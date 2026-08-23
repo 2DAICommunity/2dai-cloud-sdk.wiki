@@ -328,7 +328,7 @@ body, for when you'd rather keep search text out of URLs and proxy logs.
 {
   "creations": [{
     "creationId": "…", "prompt": "…", "description": "…",
-    "toolKind": "image-gen", "style": "…", "quality": "high", "aiModel": "gen7.1",
+    "toolKind": "image-gen", "style": "…", "quality": "high", "aiModel": "gen7.2",
     "outputCdnId": "…", "downloadUrl": "/cdn/file/…",
     "width": 2048, "height": 2048,
     "isUploaded": false, "source": "sdk", "creationDate": "…",
