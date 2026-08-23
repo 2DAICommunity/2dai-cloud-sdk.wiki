@@ -14,3 +14,7 @@
 - [Recipes](Recipes)
 - [API Reference](API-Reference)
 - [REST API](REST-API)
+
+***
+
+**2DAI** · [Website](https://www.2dai.io) · [X](https://x.com/2DAICommunity) · [Telegram](https://t.me/Token2dAI) · [$2DAI chart](https://dexscreener.com/base/0x2b5963f06eb366ecd7c669efde258860cc9b90d4)
