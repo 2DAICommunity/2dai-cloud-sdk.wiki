@@ -130,6 +130,28 @@ An unknown `dimension` is rejected (fail-closed) rather than priced at a
 default. Wallpaper outputs are the one generated kind `generate.similar`
 can't re-run — their pricing dimension isn't stored on the creation.
 
+## Artist Painter
+
+Paint your subject as a new work in a curated **artistic style**. List the
+styles first, then pass an id — or leave `artisticStyleId` out to let the
+server pick the best match for your prompt.
+
+```ts
+const styles = await client.artisticStyles.list();
+// [{ artisticStyleId, title, blurb, thumbnailCdnId }, …]
+
+const painting = await client.generate.artisticStyle({
+  prompt: 'a lighthouse on a stormy coast',
+  artisticStyleId: styles[0]?.artisticStyleId,   // or 'auto' (default)
+  refCreationIds: [gen.creationId],              // optional subject images, ≤3
+});
+console.log(painting.artisticStyleName);          // the style it was painted in
+```
+
+A prompt OR at least one subject ref is required (400
+`ARTIST_PAINTER_NEEDS_PROMPT_OR_REF`). Works are unsigned unless the prompt
+asks for a signature. Billed like `style-transfer`; the tool is Explorer+.
+
 ## Video
 
 Animate an existing still creation:

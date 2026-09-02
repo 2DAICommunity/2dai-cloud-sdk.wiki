@@ -35,6 +35,7 @@ generate.image(params: ImageParams, opts?: SubmitOptions): Promise<GenerationRes
 generate.image(params: ImageParams, opts: { wait:false } & SubmitOptions): Promise<QueueTicket>
 generate.imageWithRefs(params: RefParams, opts?): Promise<GenerationResult | QueueTicket>
 generate.wallpaper(params: WallpaperParams, opts?): Promise<GenerationResult | QueueTicket>
+generate.artisticStyle(params: ArtisticStyleParams, opts?): Promise<GenerationResult | QueueTicket>   // curated artistic style
 generate.video(params: VideoParams, opts?): Promise<GenerationResult | QueueTicket>
 generate.similar(ref: CreationRef, opts?): Promise<GenerationResult | QueueTicket>         // re-run a stored creation
 ```
@@ -174,6 +175,15 @@ paginate with `nextBeforeDate`. The cursor is only emitted for the default and
 `sort` is honoured but comes back without `nextBeforeDate` — raise `limit`
 instead. The bare-`AbortSignal` call form (`folders.list(signal)`) still works.
 Hitting a cap answers 409 `FOLDER_LIMIT_REACHED` / `GROUP_LIMIT_REACHED`.
+
+## `client.artisticStyles`
+
+```ts
+artisticStyles.list(signal?): Promise<ArtisticStyle[]>   // { artisticStyleId, title, blurb?, thumbnailCdnId?, thumbnailCdnExt? }
+```
+
+Read scope. The curated styles available to `generate.artisticStyle`; fetch a
+vignette's bytes with `cdn.fetch(style.thumbnailCdnId)`.
 
 ## `client.uploads`
 

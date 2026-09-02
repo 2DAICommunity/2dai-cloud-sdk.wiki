@@ -22,7 +22,8 @@ await client.download(gen, { savePath: './fox' }); // → ./fox.jpg
 
 | Area | Namespace | Highlights |
 |---|---|---|
-| Generate | `client.generate` | `image`, `imageWithRefs` (incl. smart edit), `wallpaper`, `video`, `similar` — auto-polls to completion |
+| Generate | `client.generate` | `image`, `imageWithRefs` (incl. smart edit), `artisticStyle`, `wallpaper`, `video`, `similar` — auto-polls to completion |
+| Artistic styles | `client.artisticStyles` | the curated styles behind `generate.artisticStyle` |
 | Upload | `client.uploads` | bring your own image/gif/mp4, file it into a folder, md5 dedup pre-flight |
 | Cloud drive | `client.folders`, `client.creations` | lenses + search, folders & groups, likes, bulk actions, trash/restore, publish, the public feed |
 | Download | `client.cdn` | authenticated bytes / file / Blob / data-URL |
@@ -33,7 +34,7 @@ await client.download(gen, { savePath: './fox' }); // → ./fox.jpg
 ## Pages
 
 - **[Getting Started](Getting-Started)** — install, get a key, first generation, config
-- **[Generating](Generating)** — images, references, smart edit, wallpaper, video, the queue
+- **[Generating](Generating)** — images, references, smart edit, artistic styles, wallpaper, video, the queue
 - **[Uploads](Uploads)** — push local media into your library, filing + dedup
 - **[Cloud Drive](Cloud-Drive)** — lenses, search, folders & groups, likes, bulk actions, the feed
 - **[Downloading](Downloading)** — the CDN wrapper
