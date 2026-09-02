@@ -95,8 +95,8 @@ Every method accepts a creation id **or** any object that carries one
 
 `creations.list` speaks the same lenses the studio's cloud drive uses. Pick
 **one mode per call** — the default flat listing (`folderId` / `trashed`), an
-`activity` lens, a `smart` collection, or a `sharedFolderId` — then compose
-any of the cross-cutting filters on top. Mixing two modes rejects with 400
+`activity` lens, a `smart` collection, a `sharedFolderId`, or a `groupId` — then
+compose any of the cross-cutting filters on top. Mixing two modes rejects with 400
 `CONFLICTING_FILTERS`.
 
 ```ts
@@ -120,6 +120,10 @@ const faces = await client.creations.list({ smart: 'faces' });
 
 // A folder someone shared WITH you (view access)
 const shared = await client.creations.list({ sharedFolderId: theirFolderId });
+
+// A folder group (the sidebar groups) — every folder filed in it, one
+// listing; `creations.random({ groupId })` samples across the whole group
+const grouped = await client.creations.list({ groupId: group.groupId });
 
 // Everything BUILT FROM a given creation — any reference slot (image refs,
 // face/character refs, style sources) or lineage parent (retry, crop, erase,

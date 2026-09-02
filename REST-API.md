@@ -309,6 +309,7 @@ body, for when you'd rather keep search text out of URLs and proxy logs.
 | `activity` | `all` \| `history` \| `uploaded` \| `likes` \| `public` \| `trash` \| `sdk` \| `mcp` \| `portfolio` | the studio's fixed collections |
 | `smart` | `faces` \| `videos` \| `crop` \| `alpha` \| `favorites` | smart collections (`favorites` = creations inside starred folders) |
 | `sharedFolderId` | a folder id | a folder shared **with** you (view access) |
+| `groupId` | a folder-group id | every folder filed in that group, one listing (your own groups — see `GET /v1/folder-groups`); `404 GROUP_NOT_FOUND` / `403 NOT_AUTHORIZED` |
 
 **Cross-cutting params** — compose with any mode:
 

@@ -119,6 +119,7 @@ interface CreationFilterOptions {  // shared by list + random
   activity?: CreationActivity;     // studio fixed collections
   smart?: string;                  // 'faces'|'videos'|'crop'|'alpha'|'favorites'
   sharedFolderId?: string;         // a folder shared WITH you
+  groupId?: string;                // a folder group — every folder filed in it (your own groups)
   // cross-cutting filters — compose with any mode:
   search?: string;                 // whole-word AND; trailing * = prefix; ≤128 chars / 8 tokens
   sort?: CreationSort;
