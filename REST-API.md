@@ -154,7 +154,7 @@ All three submit endpoints return the same shape:
 |---|---|---|---|---|
 | `prompt` | ✅ | string | — | non-empty, ≤ 2000 chars |
 | `style` | | string | `auto` | `auto` lets the server pick; `raw` disables styling |
-| `quality` | | string | `auto` | `fast`, `normal`, `high`, `max`, `ultra`, `ultimate` (top two are tier-gated) — `auto` draws from the qualities your tier allows |
+| `quality` | | string | `auto` | `fast`, `normal`, `high`, `max`, `ultra`, `ultimate` (top two are tier-gated) — `auto` picks by tier: `max`, or a random `max` / `ultra` draw when your tier allows `ultra`; `ultimate` is never auto-picked, request it explicitly |
 | `width` / `height` | | number | 1024 | clamped 1–8192 |
 | `negativePrompt` | | string | — | ≤ 2000 chars |
 | `enhanced` | | boolean | `false` | rewrite the prompt with TIXI (the 2DAI prompt agent) before generating; ~2 s, no extra credit. Your text stays in `prompt`, the rewrite lands in `finalPrompt` |
