@@ -255,7 +255,13 @@ Endpoint-specific errors: `400 MISSING_CREATION_ID`,
 `400 REGEN_MISSING_SOURCE` / `400 REGEN_MISSING_PROMPT` (the stored row lacks
 what the tool needs).
 
+Every submit answers `{ queueId, status: "pending", quality, costUsd? }` — `quality` is the preset the
+server resolved (what `auto` chose, and what `costUsd` was priced on).
+
 ### Errors shared by all submits
+
+- `404 CREATION_NOT_FOUND { missingCreationIds }` — an `inputCreationId`, `refCreationIds` entry or
+  extraction ref names a creation that does not exist. Refused before any charge.
 
 | HTTP | Code | Extra fields |
 |---|---|---|
