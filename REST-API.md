@@ -232,7 +232,7 @@ as the studio's tool. Endpoint-specific errors: `400 INPUT_CREATION_REQUIRED`,
 | `prompt` | | string | auto | empty falls back to a motion default |
 | _(no `enhanced`)_ | | — | — | video prompts are never TIXI-rewritten on this surface |
 | `style` | | string | `auto` | motion styles |
-| `quality` | | string | `auto` | `ultra` / `ultimate` are tier-gated. Recommended: `ultra` at 5 s (best coherence for the price); `ultimate` = 1080p, longest wait |
+| `quality` | | string | `auto` | `ultra` / `ultimate` are tier-gated. `auto` draws `max` / `ultra` only — it never lands on `ultimate` (that preset needs a GPU class that is not always online; ask for it explicitly). Recommended: `ultra` at 5 s (best coherence for the price); `ultimate` = 1080p, longest wait |
 | `duration` | | number | `5` | one of `5`, `6.5`, `7.5` — `7.5` needs Supporter+. 5 s is recommended: subjects stay coherent best on short clips |
 | `frameInterpolation` | | boolean | `false` | |
 | `allowNSFW`, `clientToken` | | | as above |
