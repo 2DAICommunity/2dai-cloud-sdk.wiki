@@ -127,6 +127,15 @@ No parameters.
   "username": "2DAI",
   "creditUsd": 99855.65,
   "tier": "tier5",
+  "canDisableWatermark": true,
+  "quality": { "ultraImage": true, "ultraVideo": true, "ultimateImage": true, "ultimateVideo": true },
+  "qualities": {
+    "image": [ { "id": "max", "name": "Max", "description": "Recommended · …", "allowed": true, "recommended": true }, … ],
+    "video": [ { "id": "ultra", "name": "Ultra", "description": "Recommended · 800p · …", "allowed": true, "recommended": true }, … ]
+  },
+  "videoDurations": [ { "value": 5, "label": "5s", "locked": false, "recommended": true },
+                      { "value": 6.5, "label": "6s", "locked": false }, { "value": 7.5, "label": "7s", "locked": true } ],
+  "defaultVideoDuration": 5,
   "key": { "keyId": "5zmvg7rj", "label": "E2E Tests",
            "scopes": ["read","generate","manage","publish"],
            "spendLimitUsd": null, "spentUsd": 1.36 }
@@ -134,7 +143,11 @@ No parameters.
 ```
 
 `spendLimitUsd: null` means uncapped. Your account credit is always the real
-limit.
+limit. `qualities` carries every preset per generation type with the tier
+lock resolved (`allowed`) and the platform recommendation (`recommended`:
+image `max`, video `ultra`); pick from it instead of discovering locks with a
+403 at submit. `videoDurations[].locked` and `defaultVideoDuration` follow the
+same idea.
 
 ---
 
@@ -152,11 +165,11 @@ All three submit endpoints return the same shape:
 
 | Field | Req | Type | Default | Notes |
 |---|---|---|---|---|
-| `prompt` | ✅ | string | — | non-empty, ≤ 2000 chars |
+| `prompt` | ✅ | string | — | non-empty, ≤ 2500 chars |
 | `style` | | string | `auto` | `auto` lets the server pick; `raw` disables styling |
-| `quality` | | string | `auto` | `fast`, `normal`, `high`, `max`, `ultra`, `ultimate` (top two are tier-gated) — `auto` picks by tier: `max`, or a random draw over `max` / `ultra` / `ultimate` limited to what your tier allows |
+| `quality` | | string | `auto` | `fast`, `normal`, `high`, `max`, `ultra`, `ultimate` (top two are tier-gated) — `auto` picks by tier: a weighted draw over `max` / `ultra` / `ultimate` limited to what your tier allows. Recommended: `max` (best balance), `ultimate` for the highest resolution |
 | `width` / `height` | | number | 1024 | clamped 1–8192 |
-| `negativePrompt` | | string | — | ≤ 2000 chars |
+| `negativePrompt` | | string | — | ≤ 2500 chars |
 | `enhanced` | | boolean | `false` | rewrite the prompt with TIXI (the 2DAI prompt agent) before generating; ~2 s, no extra credit. Your text stays in `prompt`, the rewrite lands in `finalPrompt` |
 | `allowNSFW` | | boolean | `false` | requires the tier that permits it |
 | `refCreationIds` | | string[] | — | up to 3 (strict — see below) |
@@ -219,8 +232,8 @@ as the studio's tool. Endpoint-specific errors: `400 INPUT_CREATION_REQUIRED`,
 | `prompt` | | string | auto | empty falls back to a motion default |
 | _(no `enhanced`)_ | | — | — | video prompts are never TIXI-rewritten on this surface |
 | `style` | | string | `auto` | motion styles |
-| `quality` | | string | `auto` | `ultra` / `ultimate` are tier-gated |
-| `duration` | | number | `6.5` | one of `5`, `6.5`, `7.5` — `7.5` needs Supporter+ |
+| `quality` | | string | `auto` | `ultra` / `ultimate` are tier-gated. Recommended: `ultra` at 5 s (best coherence for the price); `ultimate` = 1080p, longest wait |
+| `duration` | | number | `5` | one of `5`, `6.5`, `7.5` — `7.5` needs Supporter+. 5 s is recommended: subjects stay coherent best on short clips |
 | `frameInterpolation` | | boolean | `false` | |
 | `allowNSFW`, `clientToken` | | | as above |
 
@@ -670,7 +683,7 @@ that owns them. `404` for unknown ids, `403` when the key may not see that file.
 - **Bulk** — `reorder` and `batch` take at most 1000 ids per call.
 - **Drive** — 500 folders and 100 folder groups per account
   (`409 FOLDER_LIMIT_REACHED` / `GROUP_LIMIT_REACHED`).
-- **JSON bodies** are capped at 5 MB; prompts at 2000 characters.
+- **JSON bodies** are capped at 5 MB; prompts at 2500 characters.
 - **Idempotency** — submits carry a `clientToken`. Re-sending an identical call
   within a few seconds returns `409 IDEMPOTENT_RETRY` instead of charging twice.
   Pass your own token to control the window.

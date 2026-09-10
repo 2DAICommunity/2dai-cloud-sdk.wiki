@@ -271,7 +271,13 @@ are rounded to whole pixels. `fetch` / `toBlob` / `toDataUrl` still accept a bar
 ## Core types
 
 ```ts
-interface Account { userId; username?; creditUsd; tier; key: KeyContext }
+interface Account {
+  userId; username?; creditUsd; tier; canDisableWatermark?; key: KeyContext;
+  quality?: { ultraImage; ultraVideo; ultimateImage; ultimateVideo };   // tier-gated caps (SDK ≥ 2.5.4)
+  qualities?: { image: QualityPreset[]; video: QualityPreset[] };       // every preset with `allowed` + `recommended`
+  videoDurations?: { value; label; locked; recommended? }[]; defaultVideoDuration?  // 5 s
+}
+interface QualityPreset { id; name; description; allowed; recommended }
 interface KeyContext { keyId; label; scopes: Scope[]; spendLimitUsd: number|null; spentUsd }
 type Scope = 'read' | 'generate' | 'manage' | 'publish' | 'finance'
 

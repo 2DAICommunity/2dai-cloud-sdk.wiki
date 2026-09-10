@@ -21,7 +21,7 @@ Parameters (`ImageParams`):
 |---|---|
 | `prompt` | required |
 | `style` | style id, or `'auto'` (default) |
-| `quality` | quality id, or `'auto'` (default) |
+| `quality` | quality id, or `'auto'` (default). Recommended: `'max'` (best balance of detail and price); `'ultimate'` for the highest resolution. `ultra` / `ultimate` are tier-gated — `client.me()` lists the presets your account may submit |
 | `aspectRatio` | `'1:1'`, `'16:9'`, `'9:16'`, `'4:3'`, `'3:4'`, `'3:2'`, `'2:3'` |
 | `width` / `height` | explicit dims (override `aspectRatio`) |
 | `negativePrompt` | things to avoid |
