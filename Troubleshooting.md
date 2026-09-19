@@ -58,7 +58,10 @@ do {
 ## The generation seems stuck
 
 `generate.*` waits up to `timeoutMs` (default 5 min). Heavy qualities can be
-slow at peak times. If your wait times out, the job usually still completes:
+slow at peak times, and when all render capacity is busy a job waits in the
+queue (`pending`) until capacity frees up — it ends `expired` and is refunded if
+none does before its queue deadline. If your wait times out, the job usually
+still completes:
 
 ```ts
 const state = await client.queue.get(queueId);   // 'processing' | 'completed' | …

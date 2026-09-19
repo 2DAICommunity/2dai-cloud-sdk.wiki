@@ -87,7 +87,20 @@ curl -L "https://dapp.2dai.io:444/cdn/file/<outputCdnId>" \
 
 Poll every 2 s or so. Terminal statuses: `completed`, `failed`, `cancelled`,
 `timeout`, `expired`, `dismissed`. Non-terminal: `pendingCharge`, `pending`,
-`processing`.
+`processing`. A job waiting for render capacity stays `pending` (it can also go
+from `processing` back to `pending`) — keep polling.
+
+A `failed`, `timeout` or `expired` job also returns `errorCode` (a stable code to
+branch on) and `errorMessage` (a readable sentence to show), next to the raw
+`error`:
+
+```json
+{ "queueId": "a1b2…", "status": "failed", "error": "GENERATION_FAILED: …",
+  "errorCode": "CAPACITY_FULL",
+  "errorMessage": "No capacity left right now. You weren't charged — try again soon." }
+```
+
+The codes are listed in [Errors → Why a generation failed](Errors#why-a-generation-failed).
 
 ---
 

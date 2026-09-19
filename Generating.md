@@ -204,6 +204,8 @@ const now = await client.queue.get(queueId);
 `cancelled`, `dismissed`, `timeout`, `expired`) — inspect `.status`. When you use the
 blocking `generate.*` (default), a non-`completed` result throws
 `GenerationFailedError`, and exceeding your deadline throws `TimeoutError`.
+A job that ended `failed`, `timeout` or `expired` carries `errorCode` (to branch
+on) and `errorMessage` (to show) — see [Errors → Why a generation failed](Errors#why-a-generation-failed).
 
 ### Queue lifecycle
 
@@ -214,6 +216,15 @@ state: `completed` (→ `creationId` + `downloadUrl`), `failed`, `cancelled`,
 non-zero charge was applied at submit. Aborting a client-side wait does NOT
 cancel the job — it keeps running server-side; find its result later via
 `queue.get(queueId)` or `creations.list()`.
+
+**Waiting for render capacity.** When every render slot is busy, a job stays
+`pending` and starts as soon as capacity frees up; it can also move from
+`processing` back to `pending` while it waits for a free slot. If no capacity
+frees up before its queue deadline (at least 30 minutes), it ends `expired` and
+is refunded. A render that runs far too long is stopped (`timeout`, refunded).
+Such waits can outlast the default 5-minute `timeoutMs` of a blocking
+`generate.*` — for long waits, submit with `{ wait: false }` and poll with
+`queue.waitFor` on your own deadline.
 
 Settled queue rows past your newest ~200 are eventually moved to an archive
 (nothing is deleted), and `queue.get` reads the archive transparently — a
