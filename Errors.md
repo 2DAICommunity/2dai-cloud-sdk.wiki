@@ -51,6 +51,10 @@ try {
 
 ## Why a generation failed
 
+A content-rated result (`nsfwFlagged: true`, `nsfwRate` 0.8 or 0.99) is **not** a failure: the job
+completes and is charged, the creation is kept but masked in the owner's drive and cannot be
+published — see [Content rating](Generating#content-rating). Only `NSFW_MAX_EXCEEDED` below is a rejection.
+
 A job that ends `failed`, `timeout` or `expired` carries two fields (SDK ≥ 2.5.6),
 on the `QueueState` from `queue.get` / `queue.waitFor` and on the
 `GenerationFailedError` a blocking `generate.*` throws:

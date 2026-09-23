@@ -59,6 +59,23 @@ at all**.
 The `aspectRatio` sugar maps to sensible ~1MP dimensions (all multiples of 16).
 Pass explicit `width`/`height` if you need exact control.
 
+## Content rating
+
+Every output is rated by the platform's classifier and the creation carries the result:
+`nsfwRate` (one of 0, 0.6, 0.8, 0.99, 1) and `nsfwFlagged` (true from 0.8 up).
+
+| `nsfwRate` | Tier | What it means for the creation |
+|---|---|---|
+| 0 / 0.6 | SFW / Suggestive | nothing changes |
+| 0.8 / 0.99 | Near-nude / Adult | **kept and charged as usual**, but masked in the owner's drive until they reveal it, excluded from public feeds and folder previews, and refused by `creations.publish` (`NSFW_NOT_PUBLISHABLE`) |
+| 1 | Prohibited | discarded before it is stored — the generation fails with `NSFW_MAX_EXCEEDED` and nothing is charged |
+
+A flagged result is **not an error**: the job completes, `creations.get` returns the row, and
+`viewUrl` opens it in the owner's drive for review. Show that to your user instead of retrying.
+The rating follows the request as much as the picture: a prompt the platform judges explicit makes
+the result explicit even when the render looks tame. A generation that ends in `NSFW_MAX_EXCEEDED`
+is the only case where a reworded prompt is the way forward.
+
 ## Reference tools
 
 `imageWithRefs` covers the ref-driven tools:
