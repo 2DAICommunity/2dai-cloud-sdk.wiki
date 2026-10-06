@@ -183,3 +183,24 @@ try {
   clearTimeout(t);
 }
 ```
+
+## A Gen8 Flash clip with a cast of references
+
+```ts
+// Gen8 Flash (Preview): one opening frame, a cast that stays consistent, sound included.
+const me = await client.me();
+const open = (me.videoDurationsNext ?? []).filter(d => !d.locked).map(d => d.value); // e.g. [1, 5, 8, 10]
+
+const hero = await client.generate.image({ prompt: 'a kite surfer in a red wetsuit, portrait, golden hour', aspectRatio: '3:4' });
+const beach = await client.generate.image({ prompt: 'an empty beach at golden hour, waves, wide shot', aspectRatio: '16:9' });
+
+const clip = await client.generate.video({
+  videoModel: 'next',
+  inputCreationId: beach.creationId,          // the opening frame
+  refCreationIds: [hero.creationId],          // the surfer, kept recognisable
+  prompt: 'Opening on the empty beach. The surfer in the red wetsuit lands the kite, runs out of the water and waves at the camera; gulls and surf in the sound.',
+  duration: Math.max(...open),                // the longest length open to this account
+  aspectRatio: 'auto',
+});
+await client.download(clip, { savePath: './landing' }); // → ./landing.mp4
+```

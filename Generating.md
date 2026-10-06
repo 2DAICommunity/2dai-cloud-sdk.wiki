@@ -182,6 +182,40 @@ const vid = await client.generate.video({
 await client.download(vid, { savePath: './clip' }); // → ./clip.mp4
 ```
 
+Video lengths are 5, 6 or 7 s (7 needs Supporter+); 5 s is the recommended
+shot. `frameInterpolation: true` doubles the frame rate for twice the price.
+
+### Gen8 Flash (Preview)
+
+`videoModel: 'next'` runs **Gen8 Flash**, the preview of 2DAI's next video
+engine. Clips come out **with sound**, from a first frame (`inputCreationId`)
+plus up to 6 `refCreationIds` — characters, props and places that stay
+consistent through the clip (each adds a surcharge) — with an optional
+`aspectRatio` (`'auto'` keeps the first frame's ratio; `frameInterpolation`
+does not apply). Lengths and presets follow the account: `fast` quality and
+1, 5, 8 or 10 s at launch, more with the next releases and higher tiers —
+read `me().videoDurationsNext` and `me().qualities.videoNext` instead of
+guessing; a length or preset the account may not submit is refused with a
+403 (`INSUFFICIENT_TIER` / `QUALITY_NOT_ALLOWED_FOR_TIER`) before any charge.
+A 1 s clip carries almost no sound. Long clips render for several minutes:
+the SDK waits up to 20 minutes on a `next` clip (`timeoutMs` overrides it),
+or pass `{ wait: false }` and collect the ticket. In the 2DAI studio the same
+engine also takes an audio reference (music, or a voice to clone) and TIXI
+writes the full scenario; on the API you bring the scenario yourself — the
+opening frame, the shots in order, and the sound you expect.
+
+```ts
+const clip = await client.generate.video({
+  videoModel: 'next',
+  prompt: 'the kite surfer lands on the beach, waves at the camera, the crowd cheers',
+  inputCreationId: beach.creationId,        // the opening frame
+  refCreationIds: [surferId, dogId],        // optional, ≤6 — kept consistent
+  duration: 10,                             // one of me().videoDurationsNext
+  aspectRatio: '16:9',                      // or 'auto'
+});
+await client.download(clip, { savePath: './landing' }); // → ./landing.mp4
+```
+
 ## Generate similar
 
 Re-run any of your stored creations without re-assembling its parameters —

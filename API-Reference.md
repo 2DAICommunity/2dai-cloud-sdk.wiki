@@ -61,8 +61,11 @@ interface WallpaperParams {
 }
 interface VideoParams {
   prompt: string; inputCreationId: string;
-  duration?;                     // seconds, tier-gated
-  quality?; style?; frameInterpolation?; allowNSFW?; clientToken?;
+  videoModel?: 'default' | 'next';   // 'next' = Gen8 Flash (Preview): clips WITH sound
+  duration?;                     // Video: 5, 6 or 7 (7 tier-gated) · Gen8 Flash: one of me().videoDurationsNext
+  refCreationIds?: string[];     // Gen8 Flash only: ≤6 references after the first frame (each adds a surcharge)
+  aspectRatio?;                  // Gen8 Flash only: 'auto' (the first frame's ratio) or a ratio
+  quality?; style?; frameInterpolation?; allowNSFW?; clientToken?;   // frameInterpolation: Video only
 }
 ```
 
@@ -274,8 +277,11 @@ are rounded to whole pixels. `fetch` / `toBlob` / `toDataUrl` still accept a bar
 interface Account {
   userId; username?; creditUsd; tier; canDisableWatermark?; key: KeyContext;
   quality?: { ultraImage; ultraVideo; ultimateImage; ultimateVideo };   // tier-gated caps (SDK ≥ 2.5.4)
-  qualities?: { image: QualityPreset[]; video: QualityPreset[] };       // every preset with `allowed` + `recommended`
+  qualities?: { image: QualityPreset[]; video: QualityPreset[]; videoNext?: QualityPreset[] };   // every preset with `allowed` + `recommended`
   videoDurations?: { value; label; locked; recommended? }[]; defaultVideoDuration?  // 5 s
+  canUseVideo?;                                                          // video (and Gen8 Flash) open to the tier
+  videoDurationsNext?: { value; label; locked; recommended? }[]; defaultVideoDurationNext?   // Gen8 Flash (Preview), when open
+  modelChannels?: { video: { default; next }; image: { default; next } }  // engine id behind each channel, null = off
 }
 interface QualityPreset { id; name; description; allowed; recommended }
 interface KeyContext { keyId; label; scopes: Scope[]; spendLimitUsd: number|null; spentUsd }
@@ -287,6 +293,7 @@ interface ApiErrorBody { error?; message?; [key: string]: unknown } // raw parse
 interface GenerationResult extends Creation { queueId; costUsd? }
 interface Creation {
   creationId; prompt?; description?; toolKind?; style?; quality?; aiModel?;
+  videoModel?: 'default' | 'next';          // video rows: the channel that rendered it ('next' = Gen8 Flash)
   cdnId?; downloadUrl?; width?; height?; isUploaded?; source?;
   isCloned?; clonedFromCreationId?;         // single-creation fetches only
   folderId?; inTrash?; isPublicShared?;     // owner rows

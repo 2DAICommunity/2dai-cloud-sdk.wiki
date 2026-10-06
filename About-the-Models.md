@@ -6,6 +6,14 @@
 > align with our legacy and **2DAI❤️ART** lines. They also run on our own
 > private cloud network.
 
+> **Gen8 Flash (Preview)** — the first public release of our next video
+> engine is live behind `videoModel: 'next'`: clips **with sound**, from a
+> first frame plus up to 6 references that stay consistent, and in the studio
+> an audio reference (music, or a voice to clone) with TIXI writing the
+> scenario. `fast` quality and 1 to 10 s at launch; longer clips and every
+> preset follow in the next releases. Creations it renders are stamped
+> `aiModel: 'gen8.0'` and `videoModel: 'next'`.
+
 ## What that means in practice
 
 - **Same weights everywhere.** The images and videos this SDK produces come

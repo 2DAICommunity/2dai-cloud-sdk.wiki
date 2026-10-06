@@ -149,6 +149,13 @@ No parameters.
   "videoDurations": [ { "value": 5, "label": "5s", "locked": false, "recommended": true },
                       { "value": 6.5, "label": "6s", "locked": false }, { "value": 7.5, "label": "7s", "locked": true } ],
   "defaultVideoDuration": 5,
+  "canUseVideo": true,
+  "videoDurationsNext": [ { "value": 1, "label": "1s", "locked": false }, { "value": 5, "label": "5s", "locked": false, "recommended": true },
+                          { "value": 8, "label": "8s", "locked": false }, { "value": 10, "label": "10s", "locked": false }, … ],
+  "defaultVideoDurationNext": 5,
+  "modelChannels": { "video": { "default": "gen7", "next": "gen8" }, "image": { "default": "gen7", "next": null } },
+  "promptMaxChars": 4000,
+  "promptMaxCharsNext": { "tier": "Believer", "max": 6000 },
   "key": { "keyId": "5zmvg7rj", "label": "E2E Tests",
            "scopes": ["read","generate","manage","publish"],
            "spendLimitUsd": null, "spentUsd": 1.36 }
@@ -160,7 +167,10 @@ limit. `qualities` carries every preset per generation type with the tier
 lock resolved (`allowed`) and the platform recommendation (`recommended`:
 image `max`, video `ultra`); pick from it instead of discovering locks with a
 403 at submit. `videoDurations[].locked` and `defaultVideoDuration` follow the
-same idea.
+same idea. **Gen8 Flash (Preview)** — `videoModel: "next"` on the video
+endpoint — adds `qualities.videoNext`, `videoDurationsNext` and
+`defaultVideoDurationNext` when the engine is open to the account (video from
+Holder); `modelChannels` names the engine behind each channel.
 
 ---
 
@@ -178,11 +188,11 @@ All three submit endpoints return the same shape:
 
 | Field | Req | Type | Default | Notes |
 |---|---|---|---|---|
-| `prompt` | ✅ | string | — | non-empty, ≤ 2500 chars |
+| `prompt` | ✅ | string | — | non-empty, ≤ `promptMaxChars` of the account (tier ladder 1,500 → 20,000) — `PROMPT_TOO_LONG` otherwise |
 | `style` | | string | `auto` | `auto` lets the server pick; `raw` disables styling |
 | `quality` | | string | `auto` | `fast`, `normal`, `high`, `max`, `ultra`, `ultimate` (top two are tier-gated) — `auto` picks by tier: a weighted draw over `max` / `ultra` / `ultimate` limited to what your tier allows. Recommended: `max` (best balance), `ultimate` for the highest resolution |
 | `width` / `height` | | number | 1024 | clamped 1–8192 |
-| `negativePrompt` | | string | — | ≤ 2500 chars |
+| `negativePrompt` | | string | — | ≤ `promptMaxChars` of the account |
 | `enhanced` | | boolean | `false` | rewrite the prompt with TIXI (the 2DAI prompt agent) before generating; ~2 s, no extra credit. Your text stays in `prompt`, the rewrite lands in `finalPrompt` |
 | `allowNSFW` | | boolean | `false` | requires the tier that permits it |
 | `refCreationIds` | | string[] | — | up to 3 (strict — see below) |
@@ -241,17 +251,22 @@ as the studio's tool. Endpoint-specific errors: `400 INPUT_CREATION_REQUIRED`,
 
 | Field | Req | Type | Default | Notes |
 |---|---|---|---|---|
-| `inputCreationId` | ✅ | string | — | the still to animate |
-| `prompt` | | string | auto | empty falls back to a motion default |
+| `inputCreationId` | ✅ | string | — | the still to animate (Gen8 Flash: the opening frame) |
+| `videoModel` | | string | `default` | `default` = Video (silent clips) · `next` = **Gen8 Flash (Preview)**: clips with sound, a first frame plus up to 6 references |
+| `prompt` | | string | auto | empty falls back to a motion default (Gen8 Flash: the scenario — opening frame, shots in order, the sound you expect) |
 | _(no `enhanced`)_ | | — | — | video prompts are never TIXI-rewritten on this surface |
 | `style` | | string | `auto` | motion styles |
 | `quality` | | string | `auto` | `ultra` / `ultimate` are tier-gated. `auto` draws `max` / `ultra` only — it never lands on `ultimate` (that preset needs a GPU class that is not always online; ask for it explicitly). Recommended: `ultra` at 5 s (best coherence for the price); `ultimate` = 1080p, longest wait |
-| `duration` | | number | `5` | one of `5`, `6.5`, `7.5` — `7.5` needs Supporter+. 5 s is recommended: subjects stay coherent best on short clips |
-| `frameInterpolation` | | boolean | `false` | |
+| `duration` | | number | `5` | Video: `5`, `6` or `7` (the studio lengths; `6.5` / `7.5` still accepted) — `7` needs Supporter+; 5 s is recommended. Gen8 Flash: one of `videoDurationsNext` from `GET /v1/me` (1, 5, 8 or 10 at launch) |
+| `refCreationIds` | | string[] | — | Gen8 Flash only: up to 6 references after the first frame (characters, props, places); each adds a surcharge; `400 TOO_MANY_REFS` above the cap |
+| `aspectRatio` | | string | `auto` | Gen8 Flash only: `auto` keeps the first frame's ratio, or `1:1`, `3:2`, `4:3`, `16:9`, `21:9`, `2:3`, `3:4`, `9:16` |
+| `frameInterpolation` | | boolean | `false` | Video only |
 | `allowNSFW`, `clientToken` | | | as above |
 
 Endpoint-specific errors: `400 INPUT_CREATION_REQUIRED`,
-`400 INVALID_INPUT_CREATION_ID`, `400 INVALID_DURATION`, `403 INSUFFICIENT_TIER`.
+`400 INVALID_INPUT_CREATION_ID`, `400 INVALID_DURATION`, `400 TOO_MANY_REFS`,
+`400 VIDEO_MODEL_UNAVAILABLE` (the `next` engine is off), `403 INSUFFICIENT_TIER`
+(a length above the tier), `403 QUALITY_NOT_ALLOWED_FOR_TIER` (a preset above the tier).
 
 ### `POST /v1/generate/similar` — scope `generate`
 
@@ -702,7 +717,7 @@ that owns them. `404` for unknown ids, `403` when the key may not see that file.
 - **Bulk** — `reorder` and `batch` take at most 1000 ids per call.
 - **Drive** — 500 folders and 100 folder groups per account
   (`409 FOLDER_LIMIT_REACHED` / `GROUP_LIMIT_REACHED`).
-- **JSON bodies** are capped at 5 MB; prompts at 2500 characters.
+- **JSON bodies** are capped at 5 MB; prompts at the account's `promptMaxChars` (`GET /v1/me`; tier ladder 1,500 → 20,000).
 - **Idempotency** — submits carry a `clientToken`. Re-sending an identical call
   within a few seconds returns `409 IDEMPOTENT_RETRY` instead of charging twice.
   Pass your own token to control the window.
