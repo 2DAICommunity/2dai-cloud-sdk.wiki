@@ -12,7 +12,8 @@
 > an audio reference (music, or a voice to clone) with TIXI writing the
 > scenario. `fast` quality and 1 to 10 s at launch; longer clips and every
 > preset follow in the next releases. Creations it renders are stamped
-> `aiModel: 'gen8.0'` and `videoModel: 'next'`.
+> `aiModel: 'gen8.0'` (`raw.videoModel: 'next'`), and their queue state
+> carries `videoModel: 'next'`.
 
 ## What that means in practice
 

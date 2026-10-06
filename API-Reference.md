@@ -288,12 +288,12 @@ interface KeyContext { keyId; label; scopes: Scope[]; spendLimitUsd: number|null
 type Scope = 'read' | 'generate' | 'manage' | 'publish' | 'finance'
 
 interface QueueTicket { queueId; status: QueueStatus; costUsd? }   // costUsd present when a charge applied
+interface QueueState { …; videoModel?: 'default' | 'next' }        // queue.status rows: 'next' = a Gen8 Flash job
 interface ApiErrorBody { error?; message?; [key: string]: unknown } // raw parsed error payload (err.details)
 
 interface GenerationResult extends Creation { queueId; costUsd? }
 interface Creation {
-  creationId; prompt?; description?; toolKind?; style?; quality?; aiModel?;
-  videoModel?: 'default' | 'next';          // video rows: the channel that rendered it ('next' = Gen8 Flash)
+  creationId; prompt?; description?; toolKind?; style?; quality?; aiModel?;   // aiModel 'gen8.0' = a Gen8 Flash clip (raw.videoModel 'next')
   cdnId?; downloadUrl?; width?; height?; isUploaded?; source?;
   isCloned?; clonedFromCreationId?;         // single-creation fetches only
   folderId?; inTrash?; isPublicShared?;     // owner rows
