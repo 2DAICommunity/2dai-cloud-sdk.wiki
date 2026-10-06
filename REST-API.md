@@ -254,7 +254,7 @@ as the studio's tool. Endpoint-specific errors: `400 INPUT_CREATION_REQUIRED`,
 | `inputCreationId` | ✅ | string | — | the still to animate (Gen8 Flash: the opening frame) |
 | `videoModel` | | string | `default` | `default` = Video (silent clips) · `next` = **Gen8 Flash (Preview)**: clips with sound, a first frame plus up to 6 references |
 | `prompt` | | string | auto | empty falls back to a motion default (Gen8 Flash: the scenario — opening frame, shots in order, the sound you expect) |
-| _(no `enhanced`)_ | | — | — | video prompts are never TIXI-rewritten on this surface |
+| `enhanced` | | boolean | `false` | with `style: "raw"`, TIXI writes the motion scenario (Video) or the full Gen8 Flash brief (shots, pictures, sound) from the prompt; a prompt starting with `tixi ` adds a thinking pass. Every other style (and `auto`) runs TIXI anyway and cannot switch it off. No extra credit |
 | `style` | | string | `auto` | motion styles |
 | `quality` | | string | `auto` | `ultra` / `ultimate` are tier-gated. `auto` draws `max` / `ultra` only — it never lands on `ultimate` (that preset needs a GPU class that is not always online; ask for it explicitly). Recommended: `ultra` at 5 s (best coherence for the price); `ultimate` = 1080p, longest wait |
 | `duration` | | number | `5` | Video: `5`, `6` or `7` (the studio lengths; `6.5` / `7.5` still accepted) — `7` needs Supporter+; 5 s is recommended. Gen8 Flash: one of `videoDurationsNext` from `GET /v1/me` (1, 5, 8 or 10 at launch) |

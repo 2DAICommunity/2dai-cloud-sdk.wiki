@@ -51,8 +51,9 @@ want it honoured verbatim.
 
 Worth knowing: `enhanced` is not a global switch. **face-ref**, **character-ref**
 and **wallpaper-resize** always run TIXI — their directives are built around it,
-so the flag is redundant there — and **`generate.video` has no `enhanced` option
-at all**.
+so the flag is redundant there. On **`generate.video`** it only matters with
+`style: 'raw'`: every other video style (and `'auto'`) runs TIXI anyway, because
+the style's guidance only exists through that rewrite (see [Video](#video)).
 
 ### Aspect ratios
 
@@ -184,6 +185,14 @@ await client.download(vid, { savePath: './clip' }); // → ./clip.mp4
 
 Video lengths are 5, 6 or 7 s (7 needs Supporter+); 5 s is the recommended
 shot. `frameInterpolation: true` doubles the frame rate for twice the price.
+
+**Styles and TIXI.** Every video style except `'raw'` (and `'auto'`) runs TIXI on
+your prompt — the style's guidance only exists through that rewrite, so it cannot
+be switched off. `style: 'raw'` sends the prompt verbatim; add `enhanced: true` to
+have TIXI write the motion scenario (Video) or the full Gen8 Flash brief (shots,
+pictures, sound) from a short idea. A prompt starting with `tixi ` adds a thinking
+pass (the word is dropped from what TIXI reads). No extra credit either way; your
+text stays in `Creation.prompt`, TIXI's version in `raw.finalPrompt`.
 
 ### Gen8 Flash (Preview)
 

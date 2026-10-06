@@ -65,7 +65,7 @@ interface VideoParams {
   duration?;                     // Video: 5, 6 or 7 (7 tier-gated) · Gen8 Flash: one of me().videoDurationsNext
   refCreationIds?: string[];     // Gen8 Flash only: ≤6 references after the first frame (each adds a surcharge)
   aspectRatio?;                  // Gen8 Flash only: 'auto' (the first frame's ratio) or a ratio
-  quality?; style?; frameInterpolation?; allowNSFW?; clientToken?;   // frameInterpolation: Video only
+  quality?; style?; enhanced?; frameInterpolation?; allowNSFW?; clientToken?;   // enhanced: TIXI on style 'raw' (other styles always run TIXI) · frameInterpolation: Video only
 }
 ```
 
