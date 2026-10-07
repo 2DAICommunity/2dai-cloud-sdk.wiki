@@ -208,10 +208,15 @@ guessing; a length or preset the account may not submit is refused with a
 403 (`INSUFFICIENT_TIER` / `QUALITY_NOT_ALLOWED_FOR_TIER`) before any charge.
 A 1 s clip carries almost no sound. Long clips render for several minutes:
 the SDK waits up to 20 minutes on a `next` clip (`timeoutMs` overrides it),
-or pass `{ wait: false }` and collect the ticket. In the 2DAI studio the same
-engine also takes an audio reference (music, or a voice to clone) and TIXI
-writes the full scenario; on the API you bring the scenario yourself — the
-opening frame, the shots in order, and the sound you expect.
+or pass `{ wait: false }` and collect the ticket. The clip can follow an
+**audio reference** of yours: `uploads.audio()` an MP3 (5 min max, Holder+) and
+pass `audioCreationId` with `audioUse: 'music'` (soundtrack / sound design) or
+`'voice'` (a voice sample the speaking character follows) — it counts as one
+more reference for the price; 400 `AUDIO_REF_NEXT_ONLY` on the default model,
+`INVALID_AUDIO_REF` when the creation is not an audio file. With `style:
+'raw'` you bring the scenario yourself — the opening frame, the shots in
+order, and the sound you expect; add `enhanced: true` (or any other style) and
+TIXI writes the full brief around your idea and the audio.
 
 ```ts
 const clip = await client.generate.video({
@@ -223,6 +228,17 @@ const clip = await client.generate.video({
   aspectRatio: '16:9',                      // or 'auto'
 });
 await client.download(clip, { savePath: './landing' }); // → ./landing.mp4
+
+// With an audio reference: your MP3 as the soundtrack, or 'voice' for a voice sample
+const track = await client.uploads.audio({ path: './surf-theme.mp3' });
+const scored = await client.generate.video({
+  videoModel: 'next',
+  prompt: 'the surfer lands as the chorus hits, the crowd cheers',
+  inputCreationId: beach.creationId,
+  audioCreationId: track.creationId,
+  audioUse: 'music',
+  duration: 8,
+});
 ```
 
 ## Generate similar

@@ -1,8 +1,9 @@
 # Uploads
 
 Bring your own image, GIF, or MP4 into your library so it can be used as a
-generation reference or animated into a video. The same moderation pass as the
-studio runs server-side, so a flagged upload throws `NsfwRejectedError`.
+generation reference or animated into a video — or an MP3 that becomes the
+audio reference of a Gen8 Flash clip. The same moderation pass as the studio
+runs server-side, so a flagged upload throws `NsfwRejectedError`.
 
 Requires the `generate` scope.
 
@@ -77,6 +78,29 @@ await client.generate.imageWithRefs({
 
 > Uploaded source files can't be published to the public feed — only your own
 > generated creations can.
+
+## An audio reference for Gen8 Flash
+
+`uploads.audio()` takes an MP3 — 5 minutes max (400 `AUDIO_TOO_LONG`), Holder
+tier and up (403 `AUDIO_NOT_ALLOWED`) — and returns an audio creation
+(`mediaKind: 'audio'`, `duration` in seconds, no pixels so the file name and
+length label it). Pass its id to `generate.video` with `videoModel: 'next'`:
+`audioUse: 'music'` lays it under the clip as soundtrack / sound design,
+`'voice'` makes it the voice sample the speaking character follows. The audio
+counts as one more reference for the price.
+
+```ts
+const track = await client.uploads.audio({ path: './theme.mp3' });       // Node
+const track2 = await client.uploads.audio({ data: mp3Blob, filename: 'theme.mp3' }); // Browser
+const clip = await client.generate.video({
+  videoModel: 'next',
+  inputCreationId: frame.creationId,
+  prompt: 'the band walks on stage as the intro swells',
+  audioCreationId: track.creationId,
+  audioUse: 'music',
+  duration: 8,
+});
+```
 
 ## Duplicate detection
 

@@ -260,13 +260,16 @@ as the studio's tool. Endpoint-specific errors: `400 INPUT_CREATION_REQUIRED`,
 | `duration` | | number | `5` | Video: `5`, `6` or `7` (the studio lengths; `6.5` / `7.5` still accepted) — `7` needs Supporter+; 5 s is recommended. Gen8 Flash: one of `videoDurationsNext` from `GET /v1/me` (1, 5, 8 or 10 at launch) |
 | `refCreationIds` | | string[] | — | Gen8 Flash only: up to 6 references after the first frame (characters, props, places); each adds a surcharge; `400 TOO_MANY_REFS` above the cap |
 | `aspectRatio` | | string | `auto` | Gen8 Flash only: `auto` keeps the first frame's ratio, or `1:1`, `3:2`, `4:3`, `16:9`, `21:9`, `2:3`, `3:4`, `9:16` |
+| `audioCreationId` | | string | — | Gen8 Flash only: one of your uploaded MP3s (`POST /v1/uploads`) as the audio reference; counts as one more reference for the price. `400 AUDIO_REF_NEXT_ONLY` on the default model, `400 INVALID_AUDIO_REF` when the creation is not an audio file, `404 CREATION_NOT_FOUND` when it is not yours |
+| `audioUse` | | string | `music` | `music` = soundtrack / sound design · `voice` = a voice sample the speaking character follows |
 | `frameInterpolation` | | boolean | `false` | Video only |
 | `allowNSFW`, `clientToken` | | | as above |
 
 Endpoint-specific errors: `400 INPUT_CREATION_REQUIRED`,
 `400 INVALID_INPUT_CREATION_ID`, `400 INVALID_DURATION`, `400 TOO_MANY_REFS`,
 `400 VIDEO_MODEL_UNAVAILABLE` (the `next` engine is off), `403 INSUFFICIENT_TIER`
-(a length above the tier), `403 QUALITY_NOT_ALLOWED_FOR_TIER` (a preset above the tier).
+(a length above the tier), `403 QUALITY_NOT_ALLOWED_FOR_TIER` (a preset above the tier),
+`400 AUDIO_REF_NEXT_ONLY` / `400 INVALID_AUDIO_REF` / `400 AUDIO_TOO_LONG` (the audio reference).
 
 ### `POST /v1/generate/similar` — scope `generate`
 
@@ -379,6 +382,7 @@ body, for when you'd rather keep search text out of URLs and proxy logs.
     "toolKind": "image-gen", "style": "…", "quality": "high", "aiModel": "gen7.2",
     "outputCdnId": "…", "downloadUrl": "/cdn/file/…",
     "width": 2048, "height": 2048,
+    "mediaKind": "image", "hasAudio": false,
     "isUploaded": false, "source": "sdk", "creationDate": "…",
     "folderId": "…", "inTrash": false, "isPublicShared": false,
     "likes": 3, "isLiked": true, "isOwner": true,
@@ -501,13 +505,17 @@ curl -X POST https://dapp.2dai.io:444/v1/uploads \
   -F "targetFolderId=$FOLDER_ID"
 ```
 
-Accepted types: JPEG, PNG, WebP, GIF, MP4 (video uploads are tier-gated).
-Per-account size cap applies (10 MB on the base tier).
+Accepted types: JPEG, PNG, WebP, GIF, MP4 (video uploads are tier-gated), and
+MP3 — the audio reference of a Gen8 Flash clip: 5 minutes max, Holder tier and
+up, no vision caption (the file name and length label it); the row comes back
+with `mediaKind: "audio"` and `duration` in seconds. Per-account size cap
+applies (10 MB on the base tier).
 
 Returns the created creation object directly (not wrapped).
 
 Notable errors: `400 NO_FILE`, `400 INVALID_MIME`, `403 UPLOAD_NOT_ALLOWED_FOR_TIER`,
-`403 VIDEOS_NOT_ALLOWED`, `403 NSFW_REJECTED`, `403 INVALID_FOLDER`,
+`403 VIDEOS_NOT_ALLOWED`, `403 AUDIO_NOT_ALLOWED`, `400 AUDIO_TOO_LONG { maxSeconds }`,
+`403 NSFW_REJECTED`, `403 INVALID_FOLDER`,
 `413 FILE_TOO_LARGE`, `413 STORAGE_QUOTA_EXCEEDED`, `409 DUPLICATE_IN_FOLDER`
 (identical bytes already in that folder), `429 UPLOAD_IN_PROGRESS`.
 
@@ -720,6 +728,9 @@ that owns them. `404` for unknown ids, `403` when the key may not see that file.
 - **JSON bodies** are capped at 5 MB; prompts at the account's `promptMaxChars` (`GET /v1/me`; tier ladder 1,500 → 20,000).
 - **Idempotency** — submits carry a `clientToken`. Re-sending an identical call
   within a few seconds returns `409 IDEMPOTENT_RETRY` instead of charging twice.
-  Pass your own token to control the window.
+  Pass your own token to control the window. Without a valid token the server
+  derives one from the call itself (prompt, settings, source and reference ids,
+  audio reference, 5 s bucket), so two submits that differ by a reference are
+  never mistaken for a retry.
 - **Rate/abuse** — repeated auth failures and 404s count against your IP; a
   blocked IP gets `429` with an empty body on every route.

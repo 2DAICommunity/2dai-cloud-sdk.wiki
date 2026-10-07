@@ -203,4 +203,16 @@ const clip = await client.generate.video({
   aspectRatio: 'auto',
 });
 await client.download(clip, { savePath: './landing' }); // → ./landing.mp4
+
+// The same clip scored with your own track (an MP3 of yours, 5 min max):
+const track = await client.uploads.audio({ path: './surf-theme.mp3' });
+const scored = await client.generate.video({
+  videoModel: 'next',
+  inputCreationId: beach.creationId,
+  refCreationIds: [hero.creationId],
+  prompt: 'Opening on the empty beach; the surfer lands the kite as the chorus hits and waves at the camera.',
+  audioCreationId: track.creationId,          // counts as one more reference
+  audioUse: 'music',                          // or 'voice' for a voice sample
+  duration: 8,
+});
 ```

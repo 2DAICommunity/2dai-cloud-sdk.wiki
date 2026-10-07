@@ -65,6 +65,8 @@ interface VideoParams {
   duration?;                     // Video: 5, 6 or 7 (7 tier-gated) · Gen8 Flash: one of me().videoDurationsNext
   refCreationIds?: string[];     // Gen8 Flash only: ≤6 references after the first frame (each adds a surcharge)
   aspectRatio?;                  // Gen8 Flash only: 'auto' (the first frame's ratio) or a ratio
+  audioCreationId?: string;      // Gen8 Flash only: an uploaded MP3 (uploads.audio) as the audio reference — counts as one more reference
+  audioUse?: 'music' | 'voice';  // soundtrack / sound design (default) · a voice sample the speaking character follows
   quality?; style?; enhanced?; frameInterpolation?; allowNSFW?; clientToken?;   // enhanced: TIXI on style 'raw' (other styles always run TIXI) · frameInterpolation: Video only
 }
 ```
@@ -193,6 +195,7 @@ vignette's bytes with `cdn.fetch(style.thumbnailCdnId)`.
 
 ```ts
 uploads.image(input: UploadInput): Promise<Creation>
+uploads.audio(input: UploadInput): Promise<Creation>   // an MP3 (5 min max, Holder+) → the audio reference of a Gen8 Flash clip
 uploads.checkDuplicate(md5: string, folderId?: string, signal?): Promise<DuplicateCheck>
 
 interface UploadInput {
@@ -295,6 +298,7 @@ interface GenerationResult extends Creation { queueId; costUsd? }
 interface Creation {
   creationId; prompt?; description?; toolKind?; style?; quality?; aiModel?;   // aiModel 'gen8.0' = a Gen8 Flash clip (raw.videoModel 'next')
   cdnId?; downloadUrl?; width?; height?; isUploaded?; source?;
+  mediaKind?: 'image' | 'video' | 'audio'; duration?; hasAudio?;   // duration in seconds (clips and audio uploads); hasAudio: a Gen8 Flash clip or an audio upload
   isCloned?; clonedFromCreationId?;         // single-creation fetches only
   folderId?; inTrash?; isPublicShared?;     // owner rows
   likes?; isLiked?; isOwner?;               // likes = total count; isLiked = the CALLING account
