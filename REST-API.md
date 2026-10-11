@@ -197,7 +197,7 @@ All three submit endpoints return the same shape:
 | Field | Req | Type | Default | Notes |
 |---|---|---|---|---|
 | `prompt` | ✅ | string | — | non-empty, ≤ `promptMaxChars` of the account (tier ladder 1,500 → 20,000) — `PROMPT_TOO_LONG` otherwise |
-| `imageModel` | | string | `default` | `default` = Gen 7.2 · `next` = **Gen8 Preview images**: up to 6 references kept natively, legible text, long literal prompts; opens at Holder (`canUseImageNext` on `GET /v1/me`), a little pricier per preset |
+| `imageModel` | | string | `default` | `default` = Gen 7.2 · `next` = **Gen8 Preview images**: up to 6 references kept natively, legible text, long literal prompts; opens at Holder (`canUseImageNext` on `GET /v1/me`), priced on render time at roughly 3× the Gen 7.2 preset |
 | `style` | | string | `auto` | `auto` lets the server pick; `raw` disables styling |
 | `quality` | | string | `auto` | `fast`, `normal`, `high`, `max`, `ultra`, `ultimate` (top two are tier-gated) — `auto` picks by tier: a weighted draw over `max` / `ultra` / `ultimate` limited to what your tier allows (on `imageModel: next`: `high` or `max`). Recommended: `max` (best balance), `ultimate` for the highest resolution |
 | `width` / `height` | | number | 1024 | clamped 1–8192 |
