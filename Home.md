@@ -1,8 +1,8 @@
 # 2dai-cloud-sdk
 
 Typed JavaScript/TypeScript client for the [2DAI](https://2dai.io) generation
-API. Generate images and video — including **Gen8 Flash (Preview)**, the next
-video engine, with sound — upload references, organise your cloud drive,
+API. Generate images and video — including the two **Gen8 Preview** engines: Gen8 Preview video,
+the next video engine with sound, and Gen8 Preview images with 6 references — upload references, organise your cloud drive,
 and download results — all with an API key. Node 18+ and modern browsers, zero
 runtime dependencies.
 
@@ -23,7 +23,7 @@ await client.download(gen, { savePath: './fox' }); // → ./fox.jpg
 
 | Area | Namespace | Highlights |
 |---|---|---|
-| Generate | `client.generate` | `image`, `imageWithRefs` (incl. smart edit), `artisticStyle`, `wallpaper`, `video` (incl. **Gen8 Flash (Preview)** via `videoModel: 'next'`), `similar` — auto-polls to completion |
+| Generate | `client.generate` | `image` (incl. **Gen8 Preview images** via `imageModel: 'next'`), `imageWithRefs` (incl. smart edit), `artisticStyle`, `wallpaper`, `video` (incl. **Gen8 Preview video** via `videoModel: 'next'`), `similar` — auto-polls to completion |
 | Artistic styles | `client.artisticStyles` | the curated styles behind `generate.artisticStyle` |
 | Upload | `client.uploads` | bring your own image/gif/mp4, file it into a folder, md5 dedup pre-flight |
 | Cloud drive | `client.folders`, `client.creations` | lenses + search, folders & groups, likes, bulk actions, trash/restore, publish, the public feed |
@@ -35,12 +35,12 @@ await client.download(gen, { savePath: './fox' }); // → ./fox.jpg
 ## Pages
 
 - **[Getting Started](Getting-Started)** — install, get a key, first generation, config
-- **[Generating](Generating)** — images, references, smart edit, artistic styles, wallpaper, video, Gen8 Flash (Preview), the queue
+- **[Generating](Generating)** — images, Gen8 Preview images, references, smart edit, artistic styles, wallpaper, video, Gen8 Preview video, the queue
 - **[Uploads](Uploads)** — push local media into your library, filing + dedup
 - **[Cloud Drive](Cloud-Drive)** — lenses, search, folders & groups, likes, bulk actions, the feed
 - **[Downloading](Downloading)** — the CDN wrapper
 - **[Stats & Wallet](Stats-and-Wallet)** — account analytics + read-only wallet data
-- **[About the Models](About-the-Models)** — Gen 7.2 stack, Gen8 Flash (Preview), 2DAI❤️ART, private cloud
+- **[About the Models](About-the-Models)** — Gen 7.2 stack, Gen8 Preview (video with sound, images), 2DAI❤️ART, private cloud
 - **[Keys & Scopes](Keys-and-Scopes)** — scope matrix, spend caps, key hygiene
 - **[Error Handling](Errors)** — typed errors you can branch on
 - **[Troubleshooting](Troubleshooting)** — client-side codes, browser notes, retries & pagination
@@ -50,11 +50,16 @@ await client.download(gen, { savePath: './fox' }); // → ./fox.jpg
 
 ## Key facts
 
-- **Gen8 Flash (Preview).** `generate.video({ videoModel: 'next', … })` runs
+- **Gen8 Preview images.** `generate.image({ imageModel: 'next', … })` runs
+  the preview of our next image engine: up to 6 references kept natively,
+  legible text, long literal prompts, the same quality ids. Holder and up —
+  `me().canUseImageNext` and `me().qualities.imageNext` say what the account
+  may submit; each reference adds a surcharge on both image models.
+- **Gen8 Preview video.** `generate.video({ videoModel: 'next', … })` runs
   the preview of our next video engine: clips **with sound**, from a first
   frame plus up to 6 references that stay consistent. Lengths and presets
   follow the account (`me().videoDurationsNext`, `me().qualities.videoNext`) —
-  `fast` and 1 to 10 s at launch, more with the next releases.
+  `fast` and 1 to 10 s from Holder, every preset and up to 20 s at Founder.
 - **Async generation.** Every generation goes through a queue. `generate.*`
   polls to completion by default and returns the finished creation; pass
   `{ wait: false }` for the ticket.

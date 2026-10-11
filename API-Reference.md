@@ -44,6 +44,13 @@ generate.similar(ref: CreationRef, opts?): Promise<GenerationResult | QueueTicke
 timeoutMs? (default 300000), signal? }` — same defaults for `WaitOptions`.
 
 ```ts
+interface ImageParams {
+  prompt: string;
+  imageModel?: 'default' | 'next';   // 'next' = Gen8 Preview images: ≤6 references, legible text — opens at Holder (me().canUseImageNext)
+  refCreationIds?: string[];     // ≤3 soft-conditioning refs · ≤6 on imageModel 'next' (each adds a surcharge)
+  style?; quality?; aspectRatio?; width?; height?; negativePrompt?; enhanced?; allowNSFW?; clientToken?;
+  // negativePrompt: optional, not every engine applies it (Gen8 Preview images currently ignore it)
+}
 interface RefParams {
   tool: 'face-ref' | 'character-ref' | 'style-transfer' | 'smart-edit';
   refCreationIds: string[];      // ≤6 identity refs (face/character) · ≤3 style sources ·
@@ -61,11 +68,11 @@ interface WallpaperParams {
 }
 interface VideoParams {
   prompt: string; inputCreationId: string;
-  videoModel?: 'default' | 'next';   // 'next' = Gen8 Flash (Preview): clips WITH sound
-  duration?;                     // Video: 5, 6 or 7 (7 tier-gated) · Gen8 Flash: one of me().videoDurationsNext
-  refCreationIds?: string[];     // Gen8 Flash only: ≤6 references after the first frame (each adds a surcharge)
-  aspectRatio?;                  // Gen8 Flash only: 'auto' (the first frame's ratio) or a ratio
-  audioCreationId?: string;      // Gen8 Flash only: an uploaded MP3 (uploads.audio) as the audio reference — counts as one more reference
+  videoModel?: 'default' | 'next';   // 'next' = Gen8 Preview video: clips WITH sound
+  duration?;                     // Video: 5, 6 or 7 (7 tier-gated) · Gen8 Preview video: one of me().videoDurationsNext
+  refCreationIds?: string[];     // Gen8 Preview video only: ≤6 references after the first frame (each adds a surcharge)
+  aspectRatio?;                  // Gen8 Preview video only: 'auto' (the first frame's ratio) or a ratio
+  audioCreationId?: string;      // Gen8 Preview video only: an uploaded MP3 (uploads.audio) as the audio reference — counts as one more reference
   audioUse?: 'music' | 'voice';  // soundtrack / sound design (default) · a voice sample the speaking character follows
   quality?; style?; enhanced?; frameInterpolation?; allowNSFW?; clientToken?;   // enhanced: TIXI on style 'raw' (other styles always run TIXI) · frameInterpolation: Video only
 }
@@ -195,7 +202,7 @@ vignette's bytes with `cdn.fetch(style.thumbnailCdnId)`.
 
 ```ts
 uploads.image(input: UploadInput): Promise<Creation>
-uploads.audio(input: UploadInput): Promise<Creation>   // an MP3 (5 min max, Holder+) → the audio reference of a Gen8 Flash clip
+uploads.audio(input: UploadInput): Promise<Creation>   // an MP3 (5 min max, Holder+) → the audio reference of a Gen8 Preview video clip
 uploads.checkDuplicate(md5: string, folderId?: string, signal?): Promise<DuplicateCheck>
 
 interface UploadInput {
@@ -280,25 +287,27 @@ are rounded to whole pixels. `fetch` / `toBlob` / `toDataUrl` still accept a bar
 interface Account {
   userId; username?; creditUsd; tier; canDisableWatermark?; key: KeyContext;
   quality?: { ultraImage; ultraVideo; ultimateImage; ultimateVideo };   // tier-gated caps (SDK ≥ 2.5.4)
-  qualities?: { image: QualityPreset[]; video: QualityPreset[]; videoNext?: QualityPreset[] };   // every preset with `allowed` + `recommended`
+  qualities?: { image: QualityPreset[]; video: QualityPreset[]; videoNext?: QualityPreset[]; imageNext?: QualityPreset[] };   // every preset with `allowed` + `recommended`; imageNext = the Gen8 Preview images presets
   videoDurations?: { value; label; locked; recommended? }[]; defaultVideoDuration?  // 5 s
-  canUseVideo?;                                                          // video (and Gen8 Flash) open to the tier
-  videoDurationsNext?: { value; label; locked; recommended? }[]; defaultVideoDurationNext?   // Gen8 Flash (Preview), when open
+  canUseVideo?;                                                          // video (and Gen8 Preview video) open to the tier
+  canUseImageNext?;                                                      // Gen8 Preview images (imageModel 'next') open to the tier and the key (SDK ≥ 2.8.0)
+  videoDurationsNext?: { value; label; locked; recommended? }[]; defaultVideoDurationNext?   // Gen8 Preview video, when open
   modelChannels?: { video: { default; next }; image: { default; next } }  // engine id behind each channel, null = off
 }
 interface QualityPreset { id; name; description; allowed; recommended }
-interface KeyContext { keyId; label; scopes: Scope[]; spendLimitUsd: number|null; spentUsd }
+interface KeyContext { keyId; label; scopes: Scope[]; spendLimitUsd: number|null; spentUsd; modelChannels?: ('default'|'next')[] }   // modelChannels: the channels this key's policy may submit to (absent = every channel)
 type Scope = 'read' | 'generate' | 'manage' | 'publish' | 'finance'
 
 interface QueueTicket { queueId; status: QueueStatus; costUsd? }   // costUsd present when a charge applied
-interface QueueState { …; videoModel?: 'default' | 'next' }        // queue.status rows: 'next' = a Gen8 Flash job
+interface QueueState { …; videoModel?: 'default' | 'next'; imageModel?: 'default' | 'next' }   // 'next' = a Gen8 Preview video clip / a Gen8 Preview images job
 interface ApiErrorBody { error?; message?; [key: string]: unknown } // raw parsed error payload (err.details)
 
 interface GenerationResult extends Creation { queueId; costUsd? }
 interface Creation {
-  creationId; prompt?; description?; toolKind?; style?; quality?; aiModel?;   // aiModel 'gen8.0' = a Gen8 Flash clip (raw.videoModel 'next')
+  creationId; prompt?; description?; toolKind?; style?; quality?; aiModel?;   // aiModel 'gen8.0' = rendered on a next channel
+  videoModel?: 'default' | 'next'; imageModel?: 'default' | 'next';          // the channel that rendered the row (SDK ≥ 2.8.0)
   cdnId?; downloadUrl?; width?; height?; isUploaded?; source?;
-  mediaKind?: 'image' | 'video' | 'audio'; duration?; hasAudio?;   // duration in seconds (clips and audio uploads); hasAudio: a Gen8 Flash clip or an audio upload
+  mediaKind?: 'image' | 'video' | 'audio'; duration?; hasAudio?;   // duration in seconds (clips and audio uploads); hasAudio: a Gen8 Preview video clip or an audio upload
   isCloned?; clonedFromCreationId?;         // single-creation fetches only
   folderId?; inTrash?; isPublicShared?;     // owner rows
   likes?; isLiked?; isOwner?;               // likes = total count; isLiked = the CALLING account
@@ -306,7 +315,8 @@ interface Creation {
   creationDate?; raw?
   // source: 'web' | 'sdk' | 'mcp' | 'api' — creation origin (SDK ≥ 2.0.1)
 }
-interface QueueState { queueId; status; costUsd?; creationId?; cdnId?; downloadUrl?; error?; errorCode?; errorMessage?; createdAt?; completedAt? }
+interface QueueState { queueId; status; quality?; videoModel?; imageModel?; costUsd?; creationId?; cdnId?; downloadUrl?; error?; errorCode?; errorMessage?; createdAt?; startedAt?; completedAt? }
+// startedAt (SDK ≥ 2.8.0, server ≥ 2.5.0): when a worker picked the job up — absent while it still waits; with createdAt it gives the elapsed render time of a long Gen8 clip.
 // errorCode / errorMessage (SDK ≥ 2.5.6): machine code + readable sentence on failed / timeout / expired jobs;
 // error stays the raw outcome string. GenerationFailedError exposes the same errorCode / errorMessage getters.
 type QueueStatus = 'pending'|'pendingCharge'|'processing'|'inProgress'|'completed'|'failed'|'cancelled'|'dismissed'|'timeout'|'expired'

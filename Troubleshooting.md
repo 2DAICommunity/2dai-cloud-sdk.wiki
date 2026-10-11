@@ -38,9 +38,9 @@ Server-side codes (`INSUFFICIENT_CREDIT`, `KEY_SPEND_LIMIT_REACHED`,
 
 - Idempotent **GETs** auto-retry on `429`/`5xx` up to `maxRetries` (default 2)
   with exponential backoff, honouring a server `Retry-After` header.
-  **Generation submits never auto-retry** (they may charge); the SDK's
-  auto-minted `clientToken` makes YOUR immediate retry of an identical call
-  server-side idempotent (~5 s window).
+  **Generation submits never auto-retry** (they may charge); the server
+  de-duplicates YOUR immediate retry of an identical call by itself (~5 s
+  window). Pass a hex `clientToken` (`[0-9a-f]{1,64}`) to set the window.
 - A `RateLimitError` that survives the retries means sustained pressure —
   space out your calls.
 - `creations.list` returns at most **100 rows** per call (`limit` clamped to

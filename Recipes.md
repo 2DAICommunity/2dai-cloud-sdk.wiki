@@ -184,10 +184,10 @@ try {
 }
 ```
 
-## A Gen8 Flash clip with a cast of references
+## A Gen8 Preview video clip with a cast of references
 
 ```ts
-// Gen8 Flash (Preview): one opening frame, a cast that stays consistent, sound included.
+// Gen8 Preview video: one opening frame, a cast that stays consistent, sound included.
 const me = await client.me();
 const open = (me.videoDurationsNext ?? []).filter(d => !d.locked).map(d => d.value); // e.g. [1, 5, 8, 10]
 
@@ -215,4 +215,33 @@ const scored = await client.generate.video({
   audioUse: 'music',                          // or 'voice' for a voice sample
   duration: 8,
 });
+```
+
+## Consistent visuals from 6 references (Gen8 Preview images)
+
+```ts
+// Gen8 Preview images: a product, a model, a place, an outfit, a prop and a logo — six references kept recognisable in one picture.
+const me = await client.me();
+if (!me.canUseImageNext) throw new Error('Gen8 Preview images open at Holder for this account');
+const open = (me.qualities?.imageNext ?? []).filter(q => q.allowed).map(q => q.id);   // e.g. ['fast', 'normal', 'high', 'max']
+
+const refs = await Promise.all([
+  'a matte black wireless headphone, product shot on white',
+  'a woman with short silver hair and round glasses, studio portrait',
+  'a rooftop café at dusk, string lights, city skyline',
+  'a cropped olive-green bomber jacket on a mannequin, product shot on white',
+  'a vintage turquoise vinyl record player, product shot on white',
+  'a minimalist round logo of a white sound wave on a black disc, flat vector',
+].map(prompt => client.generate.image({ prompt, quality: 'max' })));
+
+const campaign = await client.generate.image({
+  imageModel: 'next',
+  refCreationIds: refs.map(r => r.creationId),             // all six; each adds a surcharge
+  prompt: 'The woman with short silver hair and round glasses wears the matte black wireless headphones and the cropped olive-green bomber jacket, seated at the rooftop café under string lights at dusk next to the vintage turquoise vinyl record player; a poster on the wall shows the round white sound-wave logo above the words "SOUND OF THE CITY" in bold white letters.',   // name each reference by what it shows, never by its position
+  quality: open.includes('max') ? 'max' : open[open.length - 1],
+  aspectRatio: '3:2',
+});
+await client.download(campaign, { savePath: './campaign' });   // → ./campaign.jpg
+// Re-run the same picture on Gen8 Preview images with a fresh seed:
+const variant = await client.generate.similar(campaign);
 ```

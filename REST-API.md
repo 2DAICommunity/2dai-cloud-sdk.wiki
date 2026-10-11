@@ -144,7 +144,9 @@ No parameters.
   "quality": { "ultraImage": true, "ultraVideo": true, "ultimateImage": true, "ultimateVideo": true },
   "qualities": {
     "image": [ { "id": "max", "name": "Max", "description": "Recommended · …", "allowed": true, "recommended": true }, … ],
-    "video": [ { "id": "ultra", "name": "Ultra", "description": "Recommended · 800p · …", "allowed": true, "recommended": true }, … ]
+    "video": [ { "id": "ultra", "name": "Ultra", "description": "Recommended · 800p · …", "allowed": true, "recommended": true }, … ],
+    "videoNext": [ { "id": "fast", "name": "Fast", "allowed": true, "recommended": false }, { "id": "high", "name": "High", "allowed": true, "recommended": true }, … ],
+    "imageNext": [ { "id": "max", "name": "Max", "allowed": true, "recommended": true }, … ]
   },
   "videoDurations": [ { "value": 5, "label": "5s", "locked": false, "recommended": true },
                       { "value": 6.5, "label": "6s", "locked": false }, { "value": 7.5, "label": "7s", "locked": true } ],
@@ -153,12 +155,14 @@ No parameters.
   "videoDurationsNext": [ { "value": 1, "label": "1s", "locked": false }, { "value": 5, "label": "5s", "locked": false, "recommended": true },
                           { "value": 8, "label": "8s", "locked": false }, { "value": 10, "label": "10s", "locked": false }, … ],
   "defaultVideoDurationNext": 5,
-  "modelChannels": { "video": { "default": "gen7", "next": "gen8" }, "image": { "default": "gen7", "next": null } },
+  "canUseImageNext": true,
+  "modelChannels": { "video": { "default": "gen7", "next": "gen8" }, "image": { "default": "gen7", "next": "gen8" } },
   "promptMaxChars": 4000,
   "promptMaxCharsNext": { "tier": "Believer", "max": 6000 },
   "key": { "keyId": "5zmvg7rj", "label": "E2E Tests",
            "scopes": ["read","generate","manage","publish"],
-           "spendLimitUsd": null, "spentUsd": 1.36 }
+           "spendLimitUsd": null, "spentUsd": 1.36,
+           "modelChannels": ["default", "next"] }
 }
 ```
 
@@ -167,10 +171,14 @@ limit. `qualities` carries every preset per generation type with the tier
 lock resolved (`allowed`) and the platform recommendation (`recommended`:
 image `max`, video `ultra`); pick from it instead of discovering locks with a
 403 at submit. `videoDurations[].locked` and `defaultVideoDuration` follow the
-same idea. **Gen8 Flash (Preview)** — `videoModel: "next"` on the video
+same idea. **Gen8 Preview video** — `videoModel: "next"` on the video
 endpoint — adds `qualities.videoNext`, `videoDurationsNext` and
 `defaultVideoDurationNext` when the engine is open to the account (video from
-Holder); `modelChannels` names the engine behind each channel.
+Holder); **Gen8 Preview images** — `imageModel: "next"` on the image endpoint —
+is announced by `canUseImageNext` (the engine is on, the tier opens it — Holder —
+and the key reaches `next`) and `qualities.imageNext` (always listed, every preset
+`allowed: false` while the channel is off or locked); `modelChannels` names the
+engine behind each channel.
 
 ---
 
@@ -189,14 +197,19 @@ All three submit endpoints return the same shape:
 | Field | Req | Type | Default | Notes |
 |---|---|---|---|---|
 | `prompt` | ✅ | string | — | non-empty, ≤ `promptMaxChars` of the account (tier ladder 1,500 → 20,000) — `PROMPT_TOO_LONG` otherwise |
+| `imageModel` | | string | `default` | `default` = Gen 7.2 · `next` = **Gen8 Preview images**: up to 6 references kept natively, legible text, long literal prompts; opens at Holder (`canUseImageNext` on `GET /v1/me`), a little pricier per preset |
 | `style` | | string | `auto` | `auto` lets the server pick; `raw` disables styling |
-| `quality` | | string | `auto` | `fast`, `normal`, `high`, `max`, `ultra`, `ultimate` (top two are tier-gated) — `auto` picks by tier: a weighted draw over `max` / `ultra` / `ultimate` limited to what your tier allows. Recommended: `max` (best balance), `ultimate` for the highest resolution |
+| `quality` | | string | `auto` | `fast`, `normal`, `high`, `max`, `ultra`, `ultimate` (top two are tier-gated) — `auto` picks by tier: a weighted draw over `max` / `ultra` / `ultimate` limited to what your tier allows (on `imageModel: next`: `high` or `max`). Recommended: `max` (best balance), `ultimate` for the highest resolution |
 | `width` / `height` | | number | 1024 | clamped 1–8192 |
-| `negativePrompt` | | string | — | ≤ `promptMaxChars` of the account |
+| `negativePrompt` | | string | — | ≤ `promptMaxChars` of the account; optional, not every engine applies it (Gen8 Preview images currently ignore it) |
 | `enhanced` | | boolean | `false` | rewrite the prompt with TIXI (the 2DAI prompt agent) before generating; ~2 s, no extra credit. Your text stays in `prompt`, the rewrite lands in `finalPrompt` |
 | `allowNSFW` | | boolean | `false` | requires the tier that permits it |
-| `refCreationIds` | | string[] | — | up to 3 (strict — see below) |
+| `refCreationIds` | | string[] | — | up to 3, up to 6 with `imageModel: next` (strict — see below); each reference adds a surcharge |
 | `clientToken` | | string | derived | idempotency; `[0-9a-f]{1,64}` |
+
+Endpoint-specific errors: `400 IMAGE_MODEL_UNAVAILABLE` (the `next` engine is off),
+`403 TOOL_NOT_ALLOWED_FOR_TIER` (`tool: "image-next"` below Holder), `403 KEY_POLICY_CHANNEL`
+(the key's policy stops at `default`), `403 QUALITY_NOT_ALLOWED_FOR_TIER`.
 
 ### Reference caps (strict)
 
@@ -206,7 +219,7 @@ before any charge, rather than a silent trim.
 
 | Endpoint / tool | Max refs |
 |---|---|
-| `generate/image` (`refCreationIds`) | 3 |
+| `generate/image` (`refCreationIds`) | 3 · 6 with `imageModel: next` |
 | `face-ref` / `character-ref` | 6 |
 | `style-transfer` | 3 |
 | `smart-edit` | 4 (refs[0] = the image to edit) |
@@ -251,16 +264,16 @@ as the studio's tool. Endpoint-specific errors: `400 INPUT_CREATION_REQUIRED`,
 
 | Field | Req | Type | Default | Notes |
 |---|---|---|---|---|
-| `inputCreationId` | ✅ | string | — | the still to animate (Gen8 Flash: the opening frame) |
-| `videoModel` | | string | `default` | `default` = Video (silent clips) · `next` = **Gen8 Flash (Preview)**: clips with sound, a first frame plus up to 6 references |
-| `prompt` | | string | auto | empty falls back to a motion default (Gen8 Flash: the scenario — opening frame, shots in order, the sound you expect) |
-| `enhanced` | | boolean | `false` | with `style: "raw"`, TIXI writes the motion scenario (Video) or the full Gen8 Flash brief (shots, pictures, sound) from the prompt; a prompt starting with `tixi ` adds a thinking pass. Every other style (and `auto`) runs TIXI anyway and cannot switch it off. No extra credit |
+| `inputCreationId` | ✅ | string | — | the still to animate (Gen8 Preview video: the opening frame) |
+| `videoModel` | | string | `default` | `default` = Video (silent clips) · `next` = **Gen8 Preview video**: clips with sound, a first frame plus up to 6 references |
+| `prompt` | | string | auto | empty falls back to a motion default (Gen8 Preview video: the scenario — opening frame, shots in order, the sound you expect) |
+| `enhanced` | | boolean | `false` | with `style: "raw"`, TIXI writes the motion scenario (Video) or the full Gen8 Preview video brief (shots, pictures, sound) from the prompt; a prompt starting with `tixi ` adds a thinking pass. Every other style (and `auto`) runs TIXI anyway and cannot switch it off. No extra credit |
 | `style` | | string | `auto` | motion styles |
 | `quality` | | string | `auto` | `ultra` / `ultimate` are tier-gated. `auto` draws `max` / `ultra` only — it never lands on `ultimate` (that preset needs a GPU class that is not always online; ask for it explicitly). Recommended: `ultra` at 5 s (best coherence for the price); `ultimate` = 1080p, longest wait |
-| `duration` | | number | `5` | Video: `5`, `6` or `7` (the studio lengths; `6.5` / `7.5` still accepted) — `7` needs Supporter+; 5 s is recommended. Gen8 Flash: one of `videoDurationsNext` from `GET /v1/me` (1, 5, 8 or 10 at launch) |
-| `refCreationIds` | | string[] | — | Gen8 Flash only: up to 6 references after the first frame (characters, props, places); each adds a surcharge; `400 TOO_MANY_REFS` above the cap |
-| `aspectRatio` | | string | `auto` | Gen8 Flash only: `auto` keeps the first frame's ratio, or `1:1`, `3:2`, `4:3`, `16:9`, `21:9`, `2:3`, `3:4`, `9:16` |
-| `audioCreationId` | | string | — | Gen8 Flash only: one of your uploaded MP3s (`POST /v1/uploads`) as the audio reference; counts as one more reference for the price. `400 AUDIO_REF_NEXT_ONLY` on the default model, `400 INVALID_AUDIO_REF` when the creation is not an audio file, `404 CREATION_NOT_FOUND` when it is not yours |
+| `duration` | | number | `5` | Video: `5`, `6` or `7` (the studio lengths; `6.5` / `7.5` still accepted) — `7` needs Supporter+; 5 s is recommended. Gen8 Preview video: one of `videoDurationsNext` from `GET /v1/me` (1, 5, 8 or 10 from Holder; 12, 15, 17 or 20 at Founder) |
+| `refCreationIds` | | string[] | — | Gen8 Preview video only: up to 6 references after the first frame (characters, props, places); each adds a surcharge; `400 TOO_MANY_REFS` above the cap |
+| `aspectRatio` | | string | `auto` | Gen8 Preview video only: `auto` keeps the first frame's ratio, or `1:1`, `3:2`, `4:3`, `16:9`, `21:9`, `2:3`, `3:4`, `9:16` |
+| `audioCreationId` | | string | — | Gen8 Preview video only: one of your uploaded MP3s (`POST /v1/uploads`) as the audio reference; counts as one more reference for the price. `400 AUDIO_REF_NEXT_ONLY` on the default model, `400 INVALID_AUDIO_REF` when the creation is not an audio file, `404 CREATION_NOT_FOUND` when it is not yours |
 | `audioUse` | | string | `music` | `music` = soundtrack / sound design · `voice` = a voice sample the speaking character follows |
 | `frameInterpolation` | | boolean | `false` | Video only |
 | `allowNSFW`, `clientToken` | | | as above |
@@ -284,7 +297,8 @@ Endpoint-specific errors: `400 MISSING_CREATION_ID`,
 `400 CREATION_UNAVAILABLE` (in trash),
 `400 REGEN_UNSUPPORTED_TOOL` (raw upload or wallpaper-resize row),
 `400 REGEN_MISSING_SOURCE` / `400 REGEN_MISSING_PROMPT` (the stored row lacks
-what the tool needs).
+what the tool needs), `422 REGEN_REFS_UNAVAILABLE` (a face-ref / character-ref row
+whose identity references are all in the trash, deleted, or no longer visible).
 
 Every submit answers `{ queueId, status: "pending", quality, costUsd? }` — `quality` is the preset the
 server resolved (what `auto` chose, and what `costUsd` was priced on).
@@ -292,14 +306,17 @@ server resolved (what `auto` chose, and what `costUsd` was priced on).
 ### Errors shared by all submits
 
 - `404 CREATION_NOT_FOUND { missingCreationIds }` — an `inputCreationId`, `refCreationIds` entry or
-  extraction ref names a creation that does not exist. Refused before any charge.
+  extraction ref names a creation that does not exist, or a picture reference that is in the trash,
+  deleted, or not visible to the account (neither yours nor public). Refused before any charge.
 
 | HTTP | Code | Extra fields |
 |---|---|---|
 | 400 | `INVALID_PROMPT`, `INVALID_STYLE`, `INVALID_QUALITY` | — |
 | 402 | `INSUFFICIENT_CREDIT` | `costUsd`, `creditUsd`, `deficitUsd` |
 | 402 | `KEY_SPEND_LIMIT_REACHED` | `costUsd`, `spentUsd`, `spendLimitUsd` |
-| 403 | `QUALITY_NOT_ALLOWED_FOR_TIER` | `quality` |
+| 403 | `QUALITY_NOT_ALLOWED_FOR_TIER` | `quality`, `requiredTier`, `requiredTierName`, `message` |
+| 403 | `TOOL_NOT_ALLOWED_FOR_TIER` | `tool` (`video`, `video-next`, `image-next`, `style-transfer`, `artist-painter`), `requiredTier`, `requiredTierName`, `message` |
+| 403 | `KEY_POLICY_CHANNEL` | `channel` — the key's `modelChannels` policy does not include it |
 | 403 | `NSFW_REFS_BLOCKED` | `blockedCreationIds` |
 | 409 | `QUEUE_LIMIT_REACHED` | `maxPending`, `current` |
 | 409 | `IDEMPOTENT_RETRY` | — (your identical retry was de-duplicated) |
@@ -314,11 +331,14 @@ Both credit errors fire **before** any charge.
 {
   "queueId": "…", "status": "completed", "costUsd": 0.07,
   "creationId": "…", "outputCdnId": "…", "downloadUrl": "/cdn/file/…",
-  "createdAt": "…", "completedAt": "…"
+  "createdAt": "…", "startedAt": "…", "completedAt": "…"
 }
 ```
 
-`error` carries the failure reason on failed rows. `404 QUEUE_ITEM_NOT_FOUND`
+`startedAt` appears once a worker picked the job up (absent while it waits); `imageModel` / `videoModel` echo the channel when the job ran on one.
+
+`error` carries the failure reason on failed rows; `videoModel` / `imageModel`
+name the channel (`"next"` = Gen8 Preview video / Gen8 Preview images) when the job was submitted on one. `404 QUEUE_ITEM_NOT_FOUND`
 if the id is unknown **or** belongs to someone else.
 
 Settled rows past your newest ~200 are eventually moved to an archive
@@ -392,6 +412,8 @@ body, for when you'd rather keep search text out of URLs and proxy logs.
   "nextBeforeDate": "…"
 }
 ```
+
+A row rendered on a `next` channel carries `videoModel` / `imageModel: "next"` and `aiModel: "gen8.0"`.
 
 `count` is the rows in **this** page, not the collection total.
 `nextBeforeDate` is present only while a further page may exist **and** the
@@ -506,7 +528,7 @@ curl -X POST https://dapp.2dai.io:444/v1/uploads \
 ```
 
 Accepted types: JPEG, PNG, WebP, GIF, MP4 (video uploads are tier-gated), and
-MP3 — the audio reference of a Gen8 Flash clip: 5 minutes max, Holder tier and
+MP3 — the audio reference of a Gen8 Preview video clip: 5 minutes max, Holder tier and
 up, no vision caption (the file name and length label it); the row comes back
 with `mediaKind: "audio"` and `duration` in seconds. Per-account size cap
 applies (10 MB on the base tier).

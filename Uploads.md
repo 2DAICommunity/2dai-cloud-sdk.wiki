@@ -2,7 +2,7 @@
 
 Bring your own image, GIF, or MP4 into your library so it can be used as a
 generation reference or animated into a video — or an MP3 that becomes the
-audio reference of a Gen8 Flash clip. The same moderation pass as the studio
+audio reference of a Gen8 Preview video clip. The same moderation pass as the studio
 runs server-side, so a flagged upload throws `NsfwRejectedError`.
 
 Requires the `generate` scope.
@@ -79,7 +79,7 @@ await client.generate.imageWithRefs({
 > Uploaded source files can't be published to the public feed — only your own
 > generated creations can.
 
-## An audio reference for Gen8 Flash
+## An audio reference for Gen8 Preview video
 
 `uploads.audio()` takes an MP3 — 5 minutes max (400 `AUDIO_TOO_LONG`), Holder
 tier and up (403 `AUDIO_NOT_ALLOWED`) — and returns an audio creation
