@@ -201,7 +201,7 @@ All three submit endpoints return the same shape:
 | `style` | | string | `auto` | `auto` lets the server pick; `raw` disables styling |
 | `quality` | | string | `auto` | `fast`, `normal`, `high`, `max`, `ultra`, `ultimate` (top two are tier-gated) — `auto` picks by tier: a weighted draw over `max` / `ultra` / `ultimate` limited to what your tier allows (on `imageModel: next`: `high` or `max`). Recommended: `max` (best balance), `ultimate` for the highest resolution |
 | `width` / `height` | | number | 1024 | clamped 1–8192 |
-| `negativePrompt` | | string | — | ≤ `promptMaxChars` of the account; optional, not every engine applies it (Gen8 Preview images currently ignore it) |
+| `negativePrompt` | | string | — | ≤ `promptMaxChars` of the account; optional — applied by Gen8 Preview images (`imageModel: "next"`), the Gen7 image engine renders without it |
 | `enhanced` | | boolean | `false` | rewrite the prompt with TIXI (the 2DAI prompt agent) before generating; ~2 s, no extra credit. Your text stays in `prompt`, the rewrite lands in `finalPrompt` |
 | `allowNSFW` | | boolean | `false` | requires the tier that permits it |
 | `refCreationIds` | | string[] | — | up to 3, up to 6 with `imageModel: next` (strict — see below); each reference adds a surcharge |

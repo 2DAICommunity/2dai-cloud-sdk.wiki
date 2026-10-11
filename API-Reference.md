@@ -49,7 +49,7 @@ interface ImageParams {
   imageModel?: 'default' | 'next';   // 'next' = Gen8 Preview images: ≤6 references, legible text — opens at Holder (me().canUseImageNext)
   refCreationIds?: string[];     // ≤3 soft-conditioning refs · ≤6 on imageModel 'next' (each adds a surcharge)
   style?; quality?; aspectRatio?; width?; height?; negativePrompt?; enhanced?; allowNSFW?; clientToken?;
-  // negativePrompt: optional, not every engine applies it (Gen8 Preview images currently ignore it)
+  // negativePrompt: optional — applied by Gen8 Preview images, the Gen7 image engine renders without it
 }
 interface RefParams {
   tool: 'face-ref' | 'character-ref' | 'style-transfer' | 'smart-edit';

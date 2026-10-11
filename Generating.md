@@ -25,7 +25,7 @@ Parameters (`ImageParams`):
 | `quality` | quality id, or `'auto'` (default). Recommended: `'max'` (best balance of detail and price); `'ultimate'` for the highest resolution. `ultra` / `ultimate` are tier-gated — `client.me()` lists the presets your account may submit |
 | `aspectRatio` | `'1:1'`, `'16:9'`, `'9:16'`, `'4:3'`, `'3:4'`, `'3:2'`, `'2:3'` |
 | `width` / `height` | explicit dims (override `aspectRatio`) |
-| `negativePrompt` | things to avoid — optional, not every engine applies it (Gen8 Preview images currently ignore it) |
+| `negativePrompt` | things to avoid — optional; applied by Gen8 Preview images, the Gen7 image engine renders without it |
 | `enhanced` | rewrite the prompt with TIXI first — see [Prompt enhancement](#prompt-enhancement-tixi) |
 | `allowNSFW` | opt in where your account permits |
 | `refCreationIds` | soft-conditioning references: up to 3, up to 6 with `imageModel: 'next'` (strict — `TOO_MANY_REFS`); each adds a surcharge |
