@@ -38,7 +38,7 @@ places that stay recognisable), renders legible text in the picture and
 honours long, literal prompts — describe the scene plainly rather than in
 keyword lists, and refer to each reference by what it shows ("the singer with
 the red braids"), never by its position ("the second reference"). The quality ids are the same (`fast` … `ultimate`; `auto`
-picks between `high` and `max`), each preset priced on render time (roughly three times the Gen 7.2 price),
+picks between `high` and `max`), each preset priced on render time (roughly four to seven times the Gen 7.2 price),
 and every reference adds a surcharge on both models — `costUsd` on the ticket
 is the truth. The channel opens at **Holder**: read `me().canUseImageNext`
 and `me().qualities.imageNext` (same ids, `allowed` resolved for the account
