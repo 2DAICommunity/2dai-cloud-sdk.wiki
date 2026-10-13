@@ -25,7 +25,7 @@ await client.download(gen, { savePath: './fox' }); // → ./fox.jpg
 |---|---|---|
 | Generate | `client.generate` | `image` (incl. **Gen8 Preview images** via `imageModel: 'next'`), `imageWithRefs` (incl. smart edit), `artisticStyle`, `wallpaper`, `video` (incl. **Gen8 Preview video** via `videoModel: 'next'`), `similar` — auto-polls to completion |
 | Artistic styles | `client.artisticStyles` | the curated styles behind `generate.artisticStyle` |
-| Upload | `client.uploads` | bring your own image/gif/mp4, file it into a folder, md5 dedup pre-flight |
+| Upload | `client.uploads` | bring your own image/gif/mp4/m4v, file it into a folder, md5 dedup pre-flight |
 | Cloud drive | `client.folders`, `client.creations` | lenses + search, folders & groups, likes, bulk actions, trash/restore, publish, the public feed |
 | Download | `client.cdn` | authenticated bytes / file / Blob / data-URL |
 | Stats | `client.stats` | storage, streak, volume + spend, most-used refs |

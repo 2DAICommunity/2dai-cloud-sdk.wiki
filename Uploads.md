@@ -1,6 +1,6 @@
 # Uploads
 
-Bring your own image, GIF, or MP4 into your library so it can be used as a
+Bring your own image, GIF, or MP4 (or M4V — the same container, stored as MP4) into your library so it can be used as a
 generation reference or animated into a video — or an MP3 that becomes the
 audio reference of a Gen8 Preview video clip. The same moderation pass as the studio
 runs server-side, so a flagged upload throws `NsfwRejectedError`.
@@ -78,6 +78,21 @@ await client.generate.imageWithRefs({
 
 > Uploaded source files can't be published to the public feed — only your own
 > generated creations can.
+
+## Video uploads (MP4 / M4V)
+
+An `.mp4` or `.m4v` clip (the same ISO BMFF container — the platform stores and
+serves it as `.mp4`, `outputExtension: '.mp4'`, `mediaKind: 'video'`, `duration`
+in seconds) needs an account allowed to upload videos (403 `VIDEOS_NOT_ALLOWED`
+otherwise). A file the platform cannot read is refused with 400 `INVALID_MEDIA`;
+a DRM-protected one — an iTunes / FairPlay purchase, a CENC-encrypted MP4 — with
+400 `PROTECTED_MEDIA`. Both are `ValidationError`s: the file is the problem, not
+the service, so do not retry them.
+
+```ts
+const clip = await client.uploads.image({ path: './clip.m4v' });   // contentType inferred: video/mp4
+clip.mediaKind;   // 'video'
+```
 
 ## An audio reference for Gen8 Preview video
 
