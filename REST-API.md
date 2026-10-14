@@ -220,22 +220,22 @@ before any charge, rather than a silent trim.
 | Endpoint / tool | Max refs |
 |---|---|
 | `generate/image` (`refCreationIds`) | 3 · 6 with `imageModel: next` |
-| `face-ref` / `character-ref` | 6 |
-| `style-transfer` | 3 |
-| `smart-edit` | 4 (refs[0] = the image to edit) |
+| `character-ref` | 6 |
+| `style-transfer` | 6 |
+| `smart-edit` | 6 (refs[0] = the image to edit) |
 | `generate/wallpaper` (`refCreationIds`) | 3 |
 
 ### `POST /v1/generate/image-with-refs` — scope `generate`
 
 | Field | Req | Type | Notes |
 |---|---|---|---|
-| `tool` | ✅ | enum | `face-ref` \| `character-ref` \| `style-transfer` \| `smart-edit` |
+| `tool` | ✅ | enum | `character-ref` \| `style-transfer` \| `smart-edit` — `face-ref` was merged into `character-ref` (400 `INVALID_TOOL` since 2026-10) |
 | `refCreationIds` | ✅ | string[] | ≥ 1; per-tool caps above. `smart-edit`: refs[0] is the image to **edit**, further refs are visual support |
 | `prompt` | ✅ | string | required in practice for all tools; for `smart-edit` it is the edit instruction |
 | `quality`, `width`, `height`, `allowNSFW`, `clientToken` | | | as above |
 | `extractionDirective` | | enum | style-transfer only: `style` (default) \| `composition` \| `styleAndComposition` |
 
-> There is no `enhanced` field here: **face-ref and character-ref always run TIXI**
+> There is no `enhanced` field here: **character-ref always runs TIXI**
 > server-side (their directives are built around it), so expect the same ~2 s of
 > prompt-rewriting latency whether you ask for it or not. Style-transfer runs a
 > two-step TIXI pass of its own.
@@ -297,7 +297,7 @@ Endpoint-specific errors: `400 MISSING_CREATION_ID`,
 `400 CREATION_UNAVAILABLE` (in trash),
 `400 REGEN_UNSUPPORTED_TOOL` (raw upload or wallpaper-resize row),
 `400 REGEN_MISSING_SOURCE` / `400 REGEN_MISSING_PROMPT` (the stored row lacks
-what the tool needs), `422 REGEN_REFS_UNAVAILABLE` (a face-ref / character-ref row
+what the tool needs), `422 REGEN_REFS_UNAVAILABLE` (a character-ref row
 whose identity references are all in the trash, deleted, or no longer visible).
 
 Every submit answers `{ queueId, status: "pending", quality, costUsd? }` — `quality` is the preset the

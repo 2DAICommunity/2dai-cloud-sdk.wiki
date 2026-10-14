@@ -61,7 +61,7 @@ const ref = await client.uploads.image({ path: './hero.jpg' });
 const scenes = ['on a beach', 'in a snowy forest', 'on a city rooftop'];
 for (const scene of scenes) {
   const gen = await client.generate.imageWithRefs({
-    tool: 'face-ref',
+    tool: 'character-ref',
     prompt: scene,
     refCreationIds: [ref.creationId],
   });

@@ -52,9 +52,9 @@ interface ImageParams {
   // negativePrompt: optional — applied by Gen8 Preview images, the Gen7 image engine renders without it
 }
 interface RefParams {
-  tool: 'face-ref' | 'character-ref' | 'style-transfer' | 'smart-edit';
-  refCreationIds: string[];      // ≤6 identity refs (face/character) · ≤3 style sources ·
-                                 // smart-edit: refs[0] = the image to EDIT, ≤4 total
+  tool: 'character-ref' | 'style-transfer' | 'smart-edit';   // 'face-ref' merged into 'character-ref' (3.0.0)
+  refCreationIds: string[];      // ≤6 identity refs (character; face photos lock the face) · ≤6 style sources ·
+                                 // smart-edit: refs[0] = the image to EDIT, ≤6 total
   prompt?; quality?; aspectRatio?; width?; height?; allowNSFW?;
   extractionDirective?;          // style-transfer only, default 'style'
   clientToken?;

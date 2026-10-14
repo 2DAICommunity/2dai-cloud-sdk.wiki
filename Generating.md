@@ -84,8 +84,8 @@ It costs about 2 s of extra latency and nothing in credit. Reach for it on short
 or vague briefs; leave it off when you have already written a precise prompt and
 want it honoured verbatim.
 
-Worth knowing: `enhanced` is not a global switch. **face-ref**, **character-ref**
-and **wallpaper-resize** always run TIXI — their directives are built around it,
+Worth knowing: `enhanced` is not a global switch. **character-ref** and
+**wallpaper-resize** always run TIXI — their directives are built around it,
 so the flag is redundant there. On **`generate.video`** it only matters with
 `style: 'raw'`: every other video style (and `'auto'`) runs TIXI anyway, because
 the style's guidance only exists through that rewrite (see [Video](#video)).
@@ -114,17 +114,19 @@ is the only case where a reworded prompt is the way forward.
 
 ## Reference tools
 
-`imageWithRefs` covers the ref-driven tools:
+`imageWithRefs` covers the ref-driven tools. All three render on the Gen8 image
+engine, which reads every reference natively (up to 6 per tool):
 
 ```ts
-// Keep a face across a new scene
+// character-ref: keep the same character across a new scene — 1–6 refs
+// (face shots, full-body shots or a character sheet); face photos lock the
+// exact same face, the prompt drives outfit, pose and scene
 await client.generate.imageWithRefs({
-  tool: 'face-ref',
+  tool: 'character-ref',
   prompt: 'as an astronaut on the moon',
   refCreationIds: [gen.creationId],
 });
 
-// character-ref: keep a subject/character
 // style-transfer: refs are the STYLE source
 await client.generate.imageWithRefs({
   tool: 'style-transfer',
@@ -137,17 +139,18 @@ await client.generate.imageWithRefs({
 await client.generate.imageWithRefs({
   tool: 'smart-edit',
   prompt: 'remove the crowd in the background, keep the lighting',
-  refCreationIds: [gen.creationId],   // + up to 3 supporting refs
+  refCreationIds: [gen.creationId],   // + up to 5 supporting refs
 });
 ```
 
-`tool` is one of `'face-ref'`, `'character-ref'`, `'style-transfer'`,
-`'smart-edit'`. Some tools are tier-gated — a `TierError` tells you if your
+`tool` is one of `'character-ref'`, `'style-transfer'`, `'smart-edit'`
+(`'face-ref'` was merged into `'character-ref'` in 3.0.0 and is now a 400
+`INVALID_TOOL`). Some tools are tier-gated — a `TierError` tells you if your
 tier can't use one.
 
 **Smart edit** edits an existing image in place of generating a fresh one:
 `refCreationIds[0]` is the image to edit, the `prompt` is the edit
-instruction, and up to 3 more refs can ride along as visual support (a
+instruction, and up to 5 more refs can ride along as visual support (a
 logo to insert, a garment to borrow…).
 
 ### Reference caps
@@ -159,9 +162,9 @@ is charged, rather than silently dropping the extras:
 | Tool | Max refs |
 |---|---|
 | `generate.image` (`refCreationIds`) | 3 · 6 with `imageModel: 'next'` |
-| `face-ref` / `character-ref` | 6 |
-| `style-transfer` | 3 |
-| `smart-edit` | 4 (refs[0] = the image to edit) |
+| `character-ref` | 6 |
+| `style-transfer` | 6 |
+| `smart-edit` | 6 (refs[0] = the image to edit) |
 | `generate.wallpaper` (`refCreationIds`) | 3 |
 
 ## Wallpaper-resize
@@ -196,7 +199,7 @@ const styles = await client.artisticStyles.list();
 const painting = await client.generate.artisticStyle({
   prompt: 'a lighthouse on a stormy coast',
   artisticStyleId: styles[0]?.artisticStyleId,   // or 'auto' (default)
-  refCreationIds: [gen.creationId],              // optional subject images, ≤3
+  refCreationIds: [gen.creationId],              // optional subject images, ≤6
 });
 console.log(painting.artisticStyleName);          // the style it was painted in
 ```
