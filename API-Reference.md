@@ -140,18 +140,25 @@ interface CreationFilterOptions {  // shared by list + random
   to?: string | number;
   hideFiled?: boolean;             // history/uploaded/likes/sdk/mcp lenses only
   usedRef?: CreationRef;           // creations BUILT FROM this one (refs + lineage)
+  likeFilter?: LikeFilter;         // the KEY OWNER's likes, any mode, shared folders included (SDK ≥ 3.1.0)
+  mediaKind?: MediaKind;           // 'image' (GIFs included) | 'video' (clips) | 'audio' (MP3 uploads) (SDK ≥ 3.1.0)
+  blockNsfw?: boolean;             // hide NSFW rows on this call — sends blockNSFW=1 (SDK ≥ 3.1.0)
   signal?: AbortSignal;
 }
 type CreationActivity = 'all'|'history'|'uploaded'|'likes'|'public'|'trash'|'sdk'|'mcp'|'portfolio'
 type CreationSort = 'newest'|'oldest'|'updated'|'size-desc'|'size-asc'|'type-asc'|'type-desc'
+type LikeFilter = 'liked'|'unliked'
+type MediaKind = 'image'|'video'|'audio'
 type RandomOptions = CreationFilterOptions   // no paging — samples the whole filtered collection
 interface FeedOptions { limit?; page?; includeNsfw?; signal? }   // limit 1..48 default 24; page 1-based ≤1000
 ```
 
 Combining two modes (or `trashed` with anything but the default listing)
-rejects with 400 `CONFLICTING_FILTERS`. `random` on the trash rejects with 400
+rejects with 400 `CONFLICTING_FILTERS`. `random` draws images and videos only:
+on the trash or with `mediaKind: 'audio'` it rejects with 400
 `RANDOM_NOT_SUPPORTED`; passing `random` to `list` is rejected client-side
-with the same code — `list` always returns a page.
+with the same code — `list` always returns a page. An unknown `likeFilter` /
+`mediaKind` rejects with 400 `INVALID_LIKE_FILTER` / `INVALID_MEDIA_KIND`.
 
 `flagNsfw` is owner-only (safe → NSFW escalation). `explainNsfw` and the two
 ref scores are cached on the row: the first call burns a vision-LLM pass

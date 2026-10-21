@@ -72,7 +72,7 @@ for (const scene of scenes) {
 ## Publish your best, mirror to a local gallery
 
 ```ts
-const page = await client.creations.list({ limit: 100 });
+const page = await client.creations.list({ likeFilter: 'liked', limit: 100 });   // the ones you liked
 for (const c of page.creations) {
   if (!c.isUploaded) await client.creations.publish(c);        // publish generated work
   await client.cdn.download(c, { savePath: `./gallery/${c.creationId}` });

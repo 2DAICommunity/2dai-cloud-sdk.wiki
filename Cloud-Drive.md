@@ -148,9 +148,23 @@ const hits = await client.creations.list({
 // hideFiled: skip creations already filed into a folder — meaningful on the
 // history / uploaded / likes / sdk / mcp lenses
 const unfiled = await client.creations.list({ activity: 'history', hideFiled: true });
+
+// The studio's cloud filters (SDK ≥ 3.1.0). likeFilter: 'liked' keeps the
+// creations YOU (the key owner) liked, 'unliked' the others — on every lens,
+// shared folders included. mediaKind: 'image' (GIFs included), 'video' (clips)
+// or 'audio' (MP3 uploads). blockNsfw hides NSFW rows on this call even when
+// the account shows them.
+const likedClips = await client.creations.list({
+  folderId: folder.folderId,
+  likeFilter: 'liked',
+  mediaKind: 'video',
+});
 ```
 
-`search` is capped at 128 characters / 8 tokens. Rows come back enriched:
+`search` is capped at 128 characters / 8 tokens. An unknown `likeFilter` or
+`mediaKind` rejects with 400 `INVALID_LIKE_FILTER` / `INVALID_MEDIA_KIND`; on
+`activity: 'likes'`, `likeFilter: 'unliked'` naturally returns nothing. Your
+account's own NSFW preference always applies. Rows come back enriched:
 `description`, `folderId`, `inTrash`, `isPublicShared`, `likes`, `isLiked`,
 `isOwner`, `nsfwFlagged`, `nsfwRate` (own rows), and `username` on rows you
 don't own.
@@ -177,11 +191,13 @@ with `page` instead.
 
 `creations.random` returns **one uniformly-sampled creation** from the whole
 filtered collection (or `null` when nothing matches). Same filters as `list`,
-no paging; the trash is the one lens it refuses (400 `RANDOM_NOT_SUPPORTED`):
+no paging. It draws images and videos only: the trash and `mediaKind: 'audio'`
+are refused (400 `RANDOM_NOT_SUPPORTED`):
 
 ```ts
 const surprise = await client.creations.random({ smart: 'favorites' });
 const anyFox = await client.creations.random({ search: 'fox' });
+const still = await client.creations.random({ smart: 'favorites', mediaKind: 'image', blockNsfw: true });
 ```
 
 ## The public feed

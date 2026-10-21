@@ -199,7 +199,7 @@ All three submit endpoints return the same shape:
 | `prompt` | ✅ | string | — | non-empty, ≤ `promptMaxChars` of the account (tier ladder 1,500 → 20,000) — `PROMPT_TOO_LONG` otherwise |
 | `imageModel` | | string | `default` | `default` = Gen 7.2 · `next` = **Gen8 Preview images**: up to 6 references kept natively, legible text, long literal prompts; opens at Holder (`canUseImageNext` on `GET /v1/me`), priced on render time at roughly 4–7× the Gen 7.2 preset |
 | `style` | | string | `auto` | `auto` lets the server pick; `raw` disables styling |
-| `quality` | | string | `auto` | `fast`, `normal`, `high`, `max`, `ultra`, `ultimate` (top two are tier-gated) — `auto` picks by tier: a weighted draw over `max` / `ultra` / `ultimate` limited to what your tier allows (on `imageModel: next`: `high` or `max`). Recommended: `max` (best balance), `ultimate` for the highest resolution |
+| `quality` | | string | `auto` | `fast`, `normal`, `high`, `max`, `ultra`, `ultimate` (top two are tier-gated) — `auto` picks by tier, the same rule on both models: Guest `normal`, Explorer `high`, Holder and up a weighted draw over `max` / `ultra` / `ultimate` (3 / 2 / 1) limited to what your tier allows. Recommended: `max` (best balance), `ultimate` for the highest resolution |
 | `width` / `height` | | number | 1024 | clamped 1–8192 |
 | `negativePrompt` | | string | — | ≤ `promptMaxChars` of the account; optional — applied by Gen8 Preview images (`imageModel: "next"`), the Gen7 image engine renders without it |
 | `enhanced` | | boolean | `false` | rewrite the prompt with TIXI (the 2DAI prompt agent) before generating; ~2 s, no extra credit. Your text stays in `prompt`, the rewrite lands in `finalPrompt` |
@@ -391,8 +391,10 @@ body, for when you'd rather keep search text out of URLs and proxy logs.
 | `from` / `to` | date range — ISO string or epoch ms |
 | `hideFiled` | `1` — exclude creations already filed into a folder (history/uploaded/likes/sdk/mcp lenses only) |
 | `usedRef` | a creation id — only creations BUILT FROM it: any reference slot or lineage parent counts, clone families expanded; `400 INVALID_USED_REF` on a malformed id |
-| `blockNSFW` | `1` — exclude NSFW-flagged rows (your account-level preference applies regardless) |
-| `random` | `1` — return `{ "creation": Row \| null }` instead of a page: ONE uniformly-sampled creation from the whole filtered collection. Not available on the trash (`400 RANDOM_NOT_SUPPORTED`) |
+| `likeFilter` | `liked` \| `unliked` — keep the creations the key owner liked / did not like; any mode, shared folders included (always your own likes); on `activity=likes`, `unliked` returns nothing. Empty or `all` = no filter; anything else `400 INVALID_LIKE_FILTER` (body `allowed`) |
+| `mediaKind` | `image` (GIFs included) \| `video` (clips: mp4/webm/mov or anything with a duration) \| `audio` (MP3 uploads). Empty or `all` = no filter; anything else `400 INVALID_MEDIA_KIND` (body `allowed`) |
+| `blockNSFW` | `1` — exclude NSFW rows on this call, even when the account shows them (your account-level preference applies regardless) |
+| `random` | `1` — return `{ "creation": Row \| null }` instead of a page: ONE uniformly-sampled creation from the whole filtered collection, images and videos only. Not available on the trash nor with `mediaKind=audio` (`400 RANDOM_NOT_SUPPORTED`; the latter carries `mediaKind: "audio"`) |
 | `limit` / `page` / `beforeDate` | `limit` 1..100 default 20 · `page` 1-based · `beforeDate` cursor |
 
 ```json
@@ -732,7 +734,10 @@ curl -L "https://dapp.2dai.io:444/cdn/file/<id>?s=512" \
 ```
 
 Publicly-shared creations serve without auth; everything else requires the key
-that owns them. `404` for unknown ids, `403` when the key may not see that file.
+that owns them. `404` for unknown ids, `403` when the key may not see that file,
+`503` with a `Retry-After` header (about 30 s) when the file store is busy
+(body `{"error":"Memory budget reached, retry shortly"}`; the SDK reports it as
+`MEMORY_BUSY`) — wait that long and retry.
 
 ---
 

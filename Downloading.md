@@ -3,7 +3,10 @@
 `client.cdn` fetches the actual bytes of a creation — image **or** video —
 authenticating with your key, so it works for private creations too (needs the
 `read` scope). Every method accepts a CDN id, a `Creation`, a `QueueState`, or a
-generation result.
+generation result. When the file store is busy the CDN answers 503 with a
+`Retry-After` (about 30 s); downloads are idempotent, so the SDK retries them by
+itself and honours `Retry-After`, capped at 15 s per wait. If it is still busy
+after the retries, the error's `code` is `MEMORY_BUSY` (SDK ≥ 3.1.0).
 
 ## Save to disk (Node)
 
