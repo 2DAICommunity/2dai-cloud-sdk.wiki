@@ -59,7 +59,8 @@ await client.download(gen, { savePath: './fox' }); // → ./fox.jpg
   the preview of our next video engine: clips **with sound**, from a first
   frame plus up to 6 references that stay consistent. Lengths and presets
   follow the account (`me().videoDurationsNext`, `me().qualities.videoNext`) —
-  `fast` and 1 to 10 s from Holder, every preset and up to 20 s at Founder.
+  `fast` and 1 to 10 s from Holder, `normal` from Believer, `high` from
+  Supporter, every preset and up to 20 s at Founder.
 - **Async generation.** Every generation goes through a queue. `generate.*`
   polls to completion by default and returns the finished creation; pass
   `{ wait: false }` for the ticket.

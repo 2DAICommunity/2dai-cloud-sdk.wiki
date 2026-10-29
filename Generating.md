@@ -39,7 +39,7 @@ honours long, literal prompts — describe the scene plainly rather than in
 keyword lists, and refer to each reference by what it shows ("the singer with
 the red braids"), never by its position ("the second reference"). The quality ids are the same (`fast` … `ultimate`; `auto`
 follows the default model's tier rule — from Holder, a weighted draw over `max` / `ultra` / `ultimate`
-among the presets your tier may submit), each preset priced on render time (roughly four to seven times the Gen 7.2 price),
+among the presets your tier may submit), each preset priced on render time (about 1.2 to 2.6 times the Gen 7.2 price),
 and every reference adds a surcharge on both models — `costUsd` on the ticket
 is the truth. The channel opens at **Holder**: read `me().canUseImageNext`
 and `me().qualities.imageNext` (same ids, `allowed` resolved for the account
@@ -241,12 +241,14 @@ plus up to 6 `refCreationIds` — characters, props and places that stay
 consistent through the clip (each adds a surcharge) — with an optional
 `aspectRatio` (`'auto'` keeps the first frame's ratio; `frameInterpolation`
 does not apply). Lengths and presets follow the account: `fast` quality and
-1, 5, 8 or 10 s from Holder, every preset and 12, 15, 17 or 20 s at Founder —
+1, 5, 8 or 10 s from Holder, `normal` from Believer, `high` from Supporter, every
+preset and 12, 15, 17 or 20 s at Founder —
 read `me().videoDurationsNext` and `me().qualities.videoNext` instead of
 guessing; a length or preset the account may not submit is refused with a
 403 (`INSUFFICIENT_TIER` / `QUALITY_NOT_ALLOWED_FOR_TIER`) before any charge.
-Price follows the length (8 s ≈ 1.6×, 10 s ≈ 2×, 20 s ≈ 4× the 5 s price), +33 % per
-reference after the first frame, the audio reference included.
+Price follows the render time, which grows faster than the length (8 s ≈ 1.7–2.2×,
+10 s ≈ 2.2–3.4×, 20 s ≈ 6–12× the 5 s price, higher presets at the top of each range),
++5 % per reference after the first frame, the audio reference included.
 A 1 s clip carries almost no sound. Long clips render for several minutes:
 the SDK waits up to 20 minutes on a `next` clip (`timeoutMs` overrides it),
 or pass `{ wait: false }` and collect the ticket. The clip can follow an
