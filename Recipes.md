@@ -184,10 +184,10 @@ try {
 }
 ```
 
-## A Gen8 Preview video clip with a cast of references
+## A Gen8.1 video clip with a cast of references
 
 ```ts
-// Gen8 Preview video: one opening frame, a cast that stays consistent, sound included.
+// Gen8.1 video: one opening frame, a cast that stays consistent, sound included.
 const me = await client.me();
 const open = (me.videoDurationsNext ?? []).filter(d => !d.locked).map(d => d.value); // e.g. [1, 5, 8, 10]
 
@@ -217,12 +217,12 @@ const scored = await client.generate.video({
 });
 ```
 
-## Consistent visuals from 6 references (Gen8 Preview images)
+## Consistent visuals from 6 references (Gen8.1 images)
 
 ```ts
-// Gen8 Preview images: a product, a model, a place, an outfit, a prop and a logo — six references kept recognisable in one picture.
+// Gen8.1 images: a product, a model, a place, an outfit, a prop and a logo — six references kept recognisable in one picture.
 const me = await client.me();
-if (!me.canUseImageNext) throw new Error('Gen8 Preview images open at Holder for this account');
+if (!me.canUseImageNext) throw new Error('Gen8.1 images open at Holder for this account');
 const open = (me.qualities?.imageNext ?? []).filter(q => q.allowed).map(q => q.id);   // e.g. ['fast', 'normal', 'high', 'max']
 
 const refs = await Promise.all([
@@ -242,6 +242,6 @@ const campaign = await client.generate.image({
   aspectRatio: '3:2',
 });
 await client.download(campaign, { savePath: './campaign' });   // → ./campaign.jpg
-// Re-run the same picture on Gen8 Preview images with a fresh seed:
+// Re-run the same picture on Gen8.1 images with a fresh seed:
 const variant = await client.generate.similar(campaign);
 ```

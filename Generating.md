@@ -20,19 +20,19 @@ Parameters (`ImageParams`):
 | Field | Notes |
 |---|---|
 | `prompt` | required |
-| `imageModel` | `'default'` (Gen 7.2, default) or `'next'` — **Gen8 Preview images**, see [below](#gen8-preview-images) |
+| `imageModel` | `'default'` (Gen 7.2, default) or `'next'` — **Gen8.1 images**, see [below](#gen81-images) |
 | `style` | style id, or `'auto'` (default) |
 | `quality` | quality id, or `'auto'` (default). Recommended: `'max'` (best balance of detail and price); `'ultimate'` for the highest resolution. `ultra` / `ultimate` are tier-gated — `client.me()` lists the presets your account may submit |
 | `aspectRatio` | `'1:1'`, `'16:9'`, `'9:16'`, `'4:3'`, `'3:4'`, `'3:2'`, `'2:3'` |
 | `width` / `height` | explicit dims (override `aspectRatio`) |
-| `negativePrompt` | things to avoid — optional; applied by Gen8 Preview images, the Gen7 image engine renders without it |
+| `negativePrompt` | things to avoid — optional; applied by Gen8.1 images, the Gen7 image engine renders without it |
 | `enhanced` | rewrite the prompt with TIXI first — see [Prompt enhancement](#prompt-enhancement-tixi) |
 | `allowNSFW` | opt in where your account permits |
 | `refCreationIds` | soft-conditioning references: up to 3, up to 6 with `imageModel: 'next'` (strict — `TOO_MANY_REFS`); each adds a surcharge |
 
-### Gen8 Preview images
+### Gen8.1 images
 
-`imageModel: 'next'` runs **Gen8 Preview images**, the preview of 2DAI's next image
+`imageModel: 'next'` runs **Gen8.1 images**, 2DAI's next image
 engine. It keeps up to **6** `refCreationIds` natively (characters, products,
 places that stay recognisable), renders legible text in the picture and
 honours long, literal prompts — describe the scene plainly rather than in
@@ -48,8 +48,8 @@ is a 403 `TOOL_NOT_ALLOWED_FOR_TIER` (`tool: 'image-next'`, with the tier
 that opens it), a preset above the tier a 403 `QUALITY_NOT_ALLOWED_FOR_TIER`,
 a key whose policy stops at `default` a 403 `KEY_POLICY_CHANNEL`, and an
 engine that is off a 400 `IMAGE_MODEL_UNAVAILABLE` — all before any charge.
-Finished creations are stamped `aiModel: 'gen8.0'` with `imageModel: 'next'`;
-`generate.similar` on such a row re-runs it on Gen8 Preview images. The other image tools
+Finished creations are stamped `aiModel: 'gen8.1'` (rows rendered before the Gen8.1 release keep `'gen8.0'`) with `imageModel: 'next'`;
+`generate.similar` on such a row re-runs it on Gen8.1 images. The other image tools
 (`imageWithRefs`, `artisticStyle`, `wallpaper`) stay on Gen 7.2 for now.
 
 ```ts
@@ -228,14 +228,14 @@ shot. `frameInterpolation: true` doubles the frame rate for twice the price.
 **Styles and TIXI.** Every video style except `'raw'` (and `'auto'`) runs TIXI on
 your prompt — the style's guidance only exists through that rewrite, so it cannot
 be switched off. `style: 'raw'` sends the prompt verbatim; add `enhanced: true` to
-have TIXI write the motion scenario (Video) or the full Gen8 Preview video brief (shots,
+have TIXI write the motion scenario (Video) or the full Gen8.1 video brief (shots,
 pictures, sound) from a short idea. A prompt starting with `tixi ` adds a thinking
 pass (the word is dropped from what TIXI reads). No extra credit either way; your
 text stays in `Creation.prompt`, TIXI's version in `raw.finalPrompt`.
 
-### Gen8 Preview video
+### Gen8.1 video
 
-`videoModel: 'next'` runs **Gen8 Preview video**, the preview of 2DAI's next video
+`videoModel: 'next'` runs **Gen8.1 video**, 2DAI's next video
 engine. Clips come out **with sound**, from a first frame (`inputCreationId`)
 plus up to 6 `refCreationIds` — characters, props and places that stay
 consistent through the clip (each adds a surcharge) — with an optional
@@ -358,7 +358,7 @@ not visible to the account (neither yours nor public) is refused with a 404
 `CREATION_NOT_FOUND` naming the ids in `missingCreationIds`, before any
 charge. The worker then reads the files **when it picks the ticket up**: an
 optional reference you trash or delete while the ticket is still pending
-(Image-tool refs, identity refs, extra Gen8 Preview video refs) is left out of the
+(Image-tool refs, identity refs, extra Gen8.1 video refs) is left out of the
 render — the job completes without it and the price is unchanged (image
 channels bill every reference at submit); a primary the tool cannot render
 without (the first frame of a video, the wallpaper source, the smart-edit

@@ -6,22 +6,23 @@
 > align with our legacy and **2DAI❤️ART** lines. They also run on our own
 > private cloud network.
 
-> **Gen8 Preview video** — the first public release of our next video
+> **Gen8.1 video** — the first public release of our next video
 > engine is live behind `videoModel: 'next'`: clips **with sound**, from a
 > first frame plus up to 6 references that stay consistent, and in the studio
 > an audio reference (music, or a voice to clone) with TIXI writing the
 > scenario. `fast` quality and 1 to 10 s from Holder, `normal` from Believer,
 > `high` from Supporter; every preset and clips up to 20 s at Founder. Creations it renders are stamped
-> `aiModel: 'gen8.0'` (`raw.videoModel: 'next'`), and their queue state
+> `aiModel: 'gen8.1'` (`raw.videoModel: 'next'`; rows rendered before the Gen8.1 release keep
+> `'gen8.0'`), and their queue state
 > carries `videoModel: 'next'`.
 
-> **Gen8 Preview images** — the image side of the same generation is live
+> **Gen8.1 images** — the image side of the same generation is live
 > behind `imageModel: 'next'` on `generate.image`: up to 6 references kept
 > natively, legible text in the picture, long literal prompts honoured, the
 > same quality ids (Fast to Max from Holder, Ultra from Believer, Ultimate
 > from Supporter), priced on render time, about 1.1 to 1.9 times the Gen 7.2 preset; `me().canUseImageNext` and
 > `me().qualities.imageNext` say what the account may submit. Creations are
-> stamped `aiModel: 'gen8.0'` with `imageModel: 'next'`.
+> stamped `aiModel: 'gen8.1'` with `imageModel: 'next'`.
 
 ## What that means in practice
 

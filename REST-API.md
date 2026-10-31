@@ -171,10 +171,10 @@ limit. `qualities` carries every preset per generation type with the tier
 lock resolved (`allowed`) and the platform recommendation (`recommended`:
 image `max`, video `ultra`); pick from it instead of discovering locks with a
 403 at submit. `videoDurations[].locked` and `defaultVideoDuration` follow the
-same idea. **Gen8 Preview video** — `videoModel: "next"` on the video
+same idea. **Gen8.1 video** — `videoModel: "next"` on the video
 endpoint — adds `qualities.videoNext`, `videoDurationsNext` and
 `defaultVideoDurationNext` when the engine is open to the account (video from
-Holder); **Gen8 Preview images** — `imageModel: "next"` on the image endpoint —
+Holder); **Gen8.1 images** — `imageModel: "next"` on the image endpoint —
 is announced by `canUseImageNext` (the engine is on, the tier opens it — Holder —
 and the key reaches `next`) and `qualities.imageNext` (always listed, every preset
 `allowed: false` while the channel is off or locked); `modelChannels` names the
@@ -197,11 +197,11 @@ All three submit endpoints return the same shape:
 | Field | Req | Type | Default | Notes |
 |---|---|---|---|---|
 | `prompt` | ✅ | string | — | non-empty, ≤ `promptMaxChars` of the account (tier ladder 1,500 → 20,000) — `PROMPT_TOO_LONG` otherwise |
-| `imageModel` | | string | `default` | `default` = Gen 7.2 · `next` = **Gen8 Preview images**: up to 6 references kept natively, legible text, long literal prompts; opens at Holder (`canUseImageNext` on `GET /v1/me`), priced on render time at about 1.1–1.9× the Gen 7.2 preset |
+| `imageModel` | | string | `default` | `default` = Gen 7.2 · `next` = **Gen8.1 images**: up to 6 references kept natively, legible text, long literal prompts; opens at Holder (`canUseImageNext` on `GET /v1/me`), priced on render time at about 1.1–1.9× the Gen 7.2 preset |
 | `style` | | string | `auto` | `auto` lets the server pick; `raw` disables styling |
 | `quality` | | string | `auto` | `fast`, `normal`, `high`, `max`, `ultra`, `ultimate` (top two are tier-gated) — `auto` picks by tier, the same rule on both models: Guest `normal`, Explorer `high`, Holder and up a weighted draw over `max` / `ultra` / `ultimate` (3 / 2 / 1) limited to what your tier allows. Recommended: `max` (best balance), `ultimate` for the highest resolution |
 | `width` / `height` | | number | 1024 | clamped 1–8192 |
-| `negativePrompt` | | string | — | ≤ `promptMaxChars` of the account; optional — applied by Gen8 Preview images (`imageModel: "next"`), the Gen7 image engine renders without it |
+| `negativePrompt` | | string | — | ≤ `promptMaxChars` of the account; optional — applied by Gen8.1 images (`imageModel: "next"`), the Gen7 image engine renders without it |
 | `enhanced` | | boolean | `false` | rewrite the prompt with TIXI (the 2DAI prompt agent) before generating; ~2 s, no extra credit. Your text stays in `prompt`, the rewrite lands in `finalPrompt` |
 | `allowNSFW` | | boolean | `false` | requires the tier that permits it |
 | `refCreationIds` | | string[] | — | up to 3, up to 6 with `imageModel: next` (strict — see below); each reference adds a surcharge |
@@ -264,16 +264,16 @@ as the studio's tool. Endpoint-specific errors: `400 INPUT_CREATION_REQUIRED`,
 
 | Field | Req | Type | Default | Notes |
 |---|---|---|---|---|
-| `inputCreationId` | ✅ | string | — | the still to animate (Gen8 Preview video: the opening frame) |
-| `videoModel` | | string | `default` | `default` = Video (silent clips) · `next` = **Gen8 Preview video**: clips with sound, a first frame plus up to 6 references |
-| `prompt` | | string | auto | empty falls back to a motion default (Gen8 Preview video: the scenario — opening frame, shots in order, the sound you expect) |
-| `enhanced` | | boolean | `false` | with `style: "raw"`, TIXI writes the motion scenario (Video) or the full Gen8 Preview video brief (shots, pictures, sound) from the prompt; a prompt starting with `tixi ` adds a thinking pass. Every other style (and `auto`) runs TIXI anyway and cannot switch it off. No extra credit |
+| `inputCreationId` | ✅ | string | — | the still to animate (Gen8.1 video: the opening frame) |
+| `videoModel` | | string | `default` | `default` = Video (silent clips) · `next` = **Gen8.1 video**: clips with sound, a first frame plus up to 6 references |
+| `prompt` | | string | auto | empty falls back to a motion default (Gen8.1 video: the scenario — opening frame, shots in order, the sound you expect) |
+| `enhanced` | | boolean | `false` | with `style: "raw"`, TIXI writes the motion scenario (Video) or the full Gen8.1 video brief (shots, pictures, sound) from the prompt; a prompt starting with `tixi ` adds a thinking pass. Every other style (and `auto`) runs TIXI anyway and cannot switch it off. No extra credit |
 | `style` | | string | `auto` | motion styles |
-| `quality` | | string | `auto` | `ultra` / `ultimate` are tier-gated. `auto` draws `max` / `ultra` only — it never lands on `ultimate` (that preset needs a GPU class that is not always online; ask for it explicitly). Recommended: `ultra` at 5 s (best coherence for the price); `ultimate` = 1080p, longest wait. Gen8 Preview video: a preset `qualities.videoNext` allows — `fast` from Holder, `normal` from Believer, `high` from Supporter, every preset at Founder; `auto` takes `high` when the tier allows it, otherwise the best of `normal` / `fast`, and never `ultra` / `ultimate` |
-| `duration` | | number | `5` | Video: `5`, `6` or `7` (the studio lengths; `6.5` / `7.5` still accepted) — `7` needs Supporter+; 5 s is recommended. Gen8 Preview video: one of `videoDurationsNext` from `GET /v1/me` (1, 5, 8 or 10 from Holder; 12, 15, 17 or 20 at Founder) |
-| `refCreationIds` | | string[] | — | Gen8 Preview video only: up to 6 references after the first frame (characters, props, places); each adds a surcharge; `400 TOO_MANY_REFS` above the cap |
-| `aspectRatio` | | string | `auto` | Gen8 Preview video only: `auto` keeps the first frame's ratio, or `1:1`, `3:2`, `4:3`, `16:9`, `21:9`, `2:3`, `3:4`, `9:16` |
-| `audioCreationId` | | string | — | Gen8 Preview video only: one of your uploaded MP3s (`POST /v1/uploads`) as the audio reference; counts as one more reference for the price. `400 AUDIO_REF_NEXT_ONLY` on the default model, `400 INVALID_AUDIO_REF` when the creation is not an audio file, `404 CREATION_NOT_FOUND` when it is not yours |
+| `quality` | | string | `auto` | `ultra` / `ultimate` are tier-gated. `auto` draws `max` / `ultra` only — it never lands on `ultimate` (that preset needs a GPU class that is not always online; ask for it explicitly). Recommended: `ultra` at 5 s (best coherence for the price); `ultimate` = 1080p, longest wait. Gen8.1 video: a preset `qualities.videoNext` allows — `fast` from Holder, `normal` from Believer, `high` from Supporter, every preset at Founder; `auto` takes `high` when the tier allows it, otherwise the best of `normal` / `fast`, and never `ultra` / `ultimate` |
+| `duration` | | number | `5` | Video: `5`, `6` or `7` (the studio lengths; `6.5` / `7.5` still accepted) — `7` needs Supporter+; 5 s is recommended. Gen8.1 video: one of `videoDurationsNext` from `GET /v1/me` (1, 5, 8 or 10 from Holder; 12, 15, 17 or 20 at Founder) |
+| `refCreationIds` | | string[] | — | Gen8.1 video only: up to 6 references after the first frame (characters, props, places); each adds a surcharge; `400 TOO_MANY_REFS` above the cap |
+| `aspectRatio` | | string | `auto` | Gen8.1 video only: `auto` keeps the first frame's ratio, or `1:1`, `3:2`, `4:3`, `16:9`, `21:9`, `2:3`, `3:4`, `9:16` |
+| `audioCreationId` | | string | — | Gen8.1 video only: one of your uploaded MP3s (`POST /v1/uploads`) as the audio reference; counts as one more reference for the price. `400 AUDIO_REF_NEXT_ONLY` on the default model, `400 INVALID_AUDIO_REF` when the creation is not an audio file, `404 CREATION_NOT_FOUND` when it is not yours |
 | `audioUse` | | string | `music` | `music` = soundtrack / sound design · `voice` = a voice sample the speaking character follows |
 | `frameInterpolation` | | boolean | `false` | Video only |
 | `allowNSFW`, `clientToken` | | | as above |
@@ -338,7 +338,7 @@ Both credit errors fire **before** any charge.
 `startedAt` appears once a worker picked the job up (absent while it waits); `imageModel` / `videoModel` echo the channel when the job ran on one.
 
 `error` carries the failure reason on failed rows; `videoModel` / `imageModel`
-name the channel (`"next"` = Gen8 Preview video / Gen8 Preview images) when the job was submitted on one. `404 QUEUE_ITEM_NOT_FOUND`
+name the channel (`"next"` = Gen8.1 video / Gen8.1 images) when the job was submitted on one. `404 QUEUE_ITEM_NOT_FOUND`
 if the id is unknown **or** belongs to someone else.
 
 Settled rows past your newest ~200 are eventually moved to an archive
@@ -415,7 +415,7 @@ body, for when you'd rather keep search text out of URLs and proxy logs.
 }
 ```
 
-A row rendered on a `next` channel carries `videoModel` / `imageModel: "next"` and `aiModel: "gen8.0"`.
+A row rendered on a `next` channel carries `videoModel` / `imageModel: "next"` and `aiModel: "gen8.1"` (rows rendered before the Gen8.1 release keep `"gen8.0"`).
 
 `count` is the rows in **this** page, not the collection total.
 `nextBeforeDate` is present only while a further page may exist **and** the
@@ -530,7 +530,7 @@ curl -X POST https://dapp.2dai.io:444/v1/uploads \
 ```
 
 Accepted types: JPEG, PNG, WebP, GIF, MP4 (video uploads are tier-gated), and
-MP3 — the audio reference of a Gen8 Preview video clip: 5 minutes max, Holder tier and
+MP3 — the audio reference of a Gen8.1 video clip: 5 minutes max, Holder tier and
 up, no vision caption (the file name and length label it); the row comes back
 with `mediaKind: "audio"` and `duration` in seconds. Per-account size cap
 applies (10 MB on the base tier).
