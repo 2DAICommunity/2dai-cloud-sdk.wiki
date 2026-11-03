@@ -12,7 +12,7 @@ to **20 active keys**.
 | Scope | Unlocks |
 |---|---|
 | `read` | `me()`, `creations.list/random/feed/get`, `queue.get/waitFor`, `folders.list`, `folders.groups.list`, `uploads.checkDuplicate`, `stats.*`, `finance.tokenPrice/tiers`, all `cdn.*` downloads |
-| `generate` | `generate.*` (image / refs / wallpaper / video / similar), `uploads.image`, `queue.cancel`, `creations.explainNsfw/scoreFaceRef/scoreCharacterRef` (their first, uncached call burns an LLM pass) |
+| `generate` | `generate.*` (image / refs / wallpaper / video / similar), `uploads.image` / `uploads.audio`, `queue.cancel`, `creations.explainNsfw/scoreFaceRef/scoreCharacterRef` (their first, uncached call burns an LLM pass) |
 | `manage` | `creations.move/trash/restore/delete/clone/like/flagNsfw/reorder/batch`, `folders.create/update/delete`, `folders.groups.create/rename/remove` |
 | `publish` | `creations.publish/unpublish` |
 | `finance` | `finance.wallet/tier/lock/transactions/balanceHistory/creditHistory/creditSources` — read-only wallet data, **off by default** (see below) |

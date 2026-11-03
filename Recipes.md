@@ -184,18 +184,17 @@ try {
 }
 ```
 
-## A Gen8.1 video clip with a cast of references
+## A video clip with a cast of references
 
 ```ts
-// Gen8.1 video: one opening frame, a cast that stays consistent, sound included.
+// One opening frame, a cast that stays consistent, sound included.
 const me = await client.me();
-const open = (me.videoDurationsNext ?? []).filter(d => !d.locked).map(d => d.value); // e.g. [1, 5, 8, 10]
+const open = (me.videoDurations ?? []).filter(d => !d.locked).map(d => d.value); // e.g. [1, 5, 8] at Holder
 
 const hero = await client.generate.image({ prompt: 'a kite surfer in a red wetsuit, portrait, golden hour', aspectRatio: '3:4' });
 const beach = await client.generate.image({ prompt: 'an empty beach at golden hour, waves, wide shot', aspectRatio: '16:9' });
 
 const clip = await client.generate.video({
-  videoModel: 'next',
   inputCreationId: beach.creationId,          // the opening frame
   refCreationIds: [hero.creationId],          // the surfer, kept recognisable
   prompt: 'Opening on the empty beach. The surfer in the red wetsuit lands the kite, runs out of the water and waves at the camera; gulls and surf in the sound.',
@@ -207,23 +206,21 @@ await client.download(clip, { savePath: './landing' }); // → ./landing.mp4
 // The same clip scored with your own track (an MP3 of yours, 5 min max):
 const track = await client.uploads.audio({ path: './surf-theme.mp3' });
 const scored = await client.generate.video({
-  videoModel: 'next',
   inputCreationId: beach.creationId,
   refCreationIds: [hero.creationId],
   prompt: 'Opening on the empty beach; the surfer lands the kite as the chorus hits and waves at the camera.',
   audioCreationId: track.creationId,          // counts as one more reference
   audioUse: 'music',                          // or 'voice' for a voice sample
-  duration: 8,
+  duration: open.includes(8) ? 8 : 5,
 });
 ```
 
-## Consistent visuals from 6 references (Gen8.1 images)
+## Consistent visuals from 6 references
 
 ```ts
-// Gen8.1 images: a product, a model, a place, an outfit, a prop and a logo — six references kept recognisable in one picture.
+// A product, a model, a place, an outfit, a prop and a logo — six references kept recognisable in one picture.
 const me = await client.me();
-if (!me.canUseImageNext) throw new Error('Gen8.1 images open at Holder for this account');
-const open = (me.qualities?.imageNext ?? []).filter(q => q.allowed).map(q => q.id);   // e.g. ['fast', 'normal', 'high', 'max']
+const open = (me.qualities?.image ?? []).filter(q => q.allowed).map(q => q.id);   // e.g. ['fast', 'normal', 'high', 'max'] at Holder
 
 const refs = await Promise.all([
   'a matte black wireless headphone, product shot on white',
@@ -232,16 +229,15 @@ const refs = await Promise.all([
   'a cropped olive-green bomber jacket on a mannequin, product shot on white',
   'a vintage turquoise vinyl record player, product shot on white',
   'a minimalist round logo of a white sound wave on a black disc, flat vector',
-].map(prompt => client.generate.image({ prompt, quality: 'max' })));
+].map(prompt => client.generate.image({ prompt, quality: 'auto' })));
 
 const campaign = await client.generate.image({
-  imageModel: 'next',
   refCreationIds: refs.map(r => r.creationId),             // all six; each adds a surcharge
   prompt: 'The woman with short silver hair and round glasses wears the matte black wireless headphones and the cropped olive-green bomber jacket, seated at the rooftop café under string lights at dusk next to the vintage turquoise vinyl record player; a poster on the wall shows the round white sound-wave logo above the words "SOUND OF THE CITY" in bold white letters.',   // name each reference by what it shows, never by its position
   quality: open.includes('max') ? 'max' : open[open.length - 1],
   aspectRatio: '3:2',
 });
 await client.download(campaign, { savePath: './campaign' });   // → ./campaign.jpg
-// Re-run the same picture on Gen8.1 images with a fresh seed:
+// Re-run the same picture with a fresh seed:
 const variant = await client.generate.similar(campaign);
 ```

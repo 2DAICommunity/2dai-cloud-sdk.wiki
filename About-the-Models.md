@@ -1,33 +1,30 @@
 # About the models
 
-> We currently use our **Gen 7.2** model, and unlike others, we don't resell
-> model access. All our models originate from the open-source community or
-> our own R&D — we then disassemble, modify, fine-tune and optimize them to
-> align with our legacy and **2DAI❤️ART** lines. They also run on our own
-> private cloud network.
+> 2DAI runs its own models, and unlike others, we don't resell model access.
+> All our models originate from the open-source community or our own R&D — we
+> then disassemble, modify, fine-tune and optimize them to align with our
+> legacy and **2DAI❤️ART** lines. They also run on our own private cloud
+> network.
 
-> **Gen8.1 video** — the first public release of our next video
-> engine is live behind `videoModel: 'next'`: clips **with sound**, from a
-> first frame plus up to 6 references that stay consistent, and in the studio
-> an audio reference (music, or a voice to clone) with TIXI writing the
-> scenario. `fast` quality and 1 to 10 s from Holder, `normal` from Believer,
-> `high` from Supporter; every preset and clips up to 20 s at Founder. Creations it renders are stamped
-> `aiModel: 'gen8.1'` (`raw.videoModel: 'next'`; rows rendered before the Gen8.1 release keep
-> `'gen8.0'`), and their queue state
-> carries `videoModel: 'next'`.
+> **The engine behind each channel** is reported by the API, never hard-coded:
+> `me().modelChannels` gives the engine id per channel (`'gen8'`) and
+> `me().modelLabels` its display names (`{ engine: 'gen8', family: 'Gen8', label: 'Gen8.1' }`).
+> Today both default channels (`generate.image`, `generate.video`) run **Gen8.1**:
+> images with up to 6 references kept natively, legible text and long literal
+> prompts; video **with sound**, from a first frame plus up to 6 references,
+> an optional ratio and an optional audio reference. Wallpaper resize keeps its
+> own engine.
 
-> **Gen8.1 images** — the image side of the same generation is live
-> behind `imageModel: 'next'` on `generate.image`: up to 6 references kept
-> natively, legible text in the picture, long literal prompts honoured, the
-> same quality ids (Fast to Max from Holder, Ultra from Believer, Ultimate
-> from Supporter), priced on render time, about 1.1 to 1.9 times the Gen 7.2 preset; `me().canUseImageNext` and
-> `me().qualities.imageNext` say what the account may submit. Creations are
-> stamped `aiModel: 'gen8.1'` with `imageModel: 'next'`.
+> **The `next` channels** (`videoModel: 'next'`, `imageModel: 'next'`) are kept
+> for the next engine. Until 2026-11-17 they serve the same engine as the default
+> channel; after that they answer 400 `VIDEO_MODEL_UNAVAILABLE` /
+> `IMAGE_MODEL_UNAVAILABLE`, uncharged, until an engine opens them (see
+> `me().modelChannels`).
 
 ## What that means in practice
 
 - **Same weights everywhere.** The images and videos this SDK produces come
-  off the exact same Gen 7.2 and Gen8 stack as the ones you get from the 2DAI studio
+  off the exact same stack as the ones you get from the 2DAI studio
   at [2dai.io](https://2dai.io) — no watered-down "developer tier", no
   throttled model.
 - **In-house LLM rewriter.** Prompt enhancement (the "TIXI" pass that
@@ -39,15 +36,19 @@
 
 ## Where the model version shows up
 
-The model version is stamped on every generated `Creation`:
+The model version is stamped on every generated `Creation`, next to the engine that rendered it:
 
 ```ts
 const gen = await client.generate.image({ prompt: 'a red origami fox' });
-gen.aiModel; // 'gen7.2'
+gen.aiModel;     // 'gen8.1'
+gen.imageEngine; // 'gen8'
 ```
 
-It also comes back on `client.finance.tier()` implicitly (tier is versioned
-against the current active model) and on the studio-side dashboard.
+Classify history by `videoEngine` / `imageEngine` (or `aiModel`, and `hasAudio` for sound), never by channel:
+`videoModel` / `imageModel` only say which channel the job was submitted on, and a channel can change engine.
+New Gen8 rows carry `videoModel: 'default'`; rows rendered on the `next` channel before the switch carry
+`videoModel: 'next'`; older rows keep `aiModel: 'gen7.2'` or `'gen8.0'`. Wallpaper-resize outputs, new ones
+included, carry the `aiModel` and `imageEngine` of the wallpaper engine.
 
 ## Versioning
 

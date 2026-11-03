@@ -85,7 +85,7 @@ new Client({
   timeoutMs,             // per-request network timeout, default 60000
   maxRetries,            // idempotent GET retries on 429/5xx, default 2
   fetch,                 // inject a custom fetch (tests / proxies)
-  integration,           // 'sdk' (default) | 'mcp' — official 2DAI integrations
+  integration,           // 'sdk' (default) | 'mcp' | 'telegram' — official 2DAI integrations
   integrationVersion,    // that integration's own semver, e.g. '1.4.0'
 });
 ```
@@ -95,9 +95,10 @@ gone: the server stamps each creation's `source` from the User-Agent, and the
 dashboard uses `source` to fill its SDK / MCP collections and to label a row's
 origin. That makes the label data, not a comment — an open string invited typos
 and let anyone claim to be a first-party integration. `'mcp'` belongs to the
-official 2DAI MCP server; everything you write lands as `sdk`, which is what you
-want. If you do set `integrationVersion`, it must be a real `1.2.3` (a prerelease
-or build suffix is allowed) — the SDK substitutes `0.0.0` for anything malformed
+official 2DAI MCP server and `'telegram'` to the official Telegram bot (its video
+stops at `high`); everything you write lands as `sdk`, which is what you want.
+If you do set `integrationVersion`, it must be a real `1.2.3` (a prerelease or
+build suffix is allowed) — the SDK substitutes `0.0.0` for anything malformed
 rather than dropping it, because the token has to match `name/x.y.z` for the
 server to recognise the integration at all.
 

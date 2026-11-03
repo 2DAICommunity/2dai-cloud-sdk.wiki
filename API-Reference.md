@@ -9,7 +9,7 @@ interface ClientOptions {
   fetch?: typeof fetch;
   timeoutMs?: number;           // default 60000
   maxRetries?: number;          // default 2
-  integration?: 'sdk' | 'mcp';  // default 'sdk'
+  integration?: 'sdk' | 'mcp' | 'telegram';  // default 'sdk'
   integrationVersion?: string;  // semver, e.g. '1.4.0'
 }
 ```
@@ -17,7 +17,8 @@ interface ClientOptions {
 `integration` is a closed set, not a free-form User-Agent: the server derives
 each creation's `source` from the client token, and `source` is what puts a row
 in the dashboard's SDK / MCP collections and picks its origin pill. Only the
-official 2DAI MCP server sends `'mcp'` — your own app, a script or a backend job
+official 2DAI MCP server sends `'mcp'`, and only the official Telegram bot
+`'telegram'` (its video stops at `high`) — your own app, a script or a backend job
 leaves this alone and lands as `sdk`. `integrationVersion` rides along for
 diagnostics and must look like `1.2.3` (a prerelease or build suffix is fine);
 a malformed value is replaced by `0.0.0` rather than omitted — the token has to
@@ -37,19 +38,19 @@ generate.imageWithRefs(params: RefParams, opts?): Promise<GenerationResult | Que
 generate.wallpaper(params: WallpaperParams, opts?): Promise<GenerationResult | QueueTicket>
 generate.artisticStyle(params: ArtisticStyleParams, opts?): Promise<GenerationResult | QueueTicket>   // curated artistic style
 generate.video(params: VideoParams, opts?): Promise<GenerationResult | QueueTicket>
-generate.similar(ref: CreationRef, opts?): Promise<GenerationResult | QueueTicket>         // re-run a stored creation
+generate.similar(ref: CreationRef, opts?): Promise<GenerationResult | QueueTicket>         // re-run a stored creation; a clip steps down to the longest length the tier and key allow
 ```
 
 `SubmitOptions`: `{ wait? (default true), intervalMs? (default 2000),
-timeoutMs? (default 300000), signal? }` — same defaults for `WaitOptions`.
+timeoutMs? (default 300000; 1200000 for a video job, 3.2.0), signal? }` — same defaults for `WaitOptions`.
 
 ```ts
 interface ImageParams {
   prompt: string;
-  imageModel?: 'default' | 'next';   // 'next' = Gen8.1 images: ≤6 references, legible text — opens at Holder (me().canUseImageNext)
-  refCreationIds?: string[];     // ≤3 soft-conditioning refs · ≤6 on imageModel 'next' (each adds a surcharge)
+  imageModel?: 'default' | 'next';   // leave unset · 'next' = the channel kept for the next engine (see me().modelChannels)
+  refCreationIds?: string[];     // ≤6 references kept natively (each adds a surcharge)
   style?; quality?; aspectRatio?; width?; height?; negativePrompt?; enhanced?; allowNSFW?; clientToken?;
-  // negativePrompt: optional — applied by Gen8.1 images, the Gen7 image engine renders without it
+  // quality: an allowed id of me().qualities.image, or 'auto' · negativePrompt: applied at every preset
 }
 interface RefParams {
   tool: 'character-ref' | 'style-transfer' | 'smart-edit';   // 'face-ref' merged into 'character-ref' (3.0.0)
@@ -62,19 +63,20 @@ interface RefParams {
 interface WallpaperParams {
   inputCreationId: string;       // the creation to expand/resize
   dimension: string;             // target wallpaper dimension — drives pricing (fail-closed);
-                                 // quality is forced to Ultra server-side
+                                 // quality is forced to Ultra server-side (wallpaper keeps its own engine)
   refCreationIds?: string[];     // ≤3 extra soft-conditioning refs
   prompt?; allowNSFW?; clientToken?;
 }
 interface VideoParams {
   prompt: string; inputCreationId: string;
-  videoModel?: 'default' | 'next';   // 'next' = Gen8.1 video: clips WITH sound
-  duration?;                     // Video: 5, 6 or 7 (7 tier-gated) · Gen8.1 video: one of me().videoDurationsNext
-  refCreationIds?: string[];     // Gen8.1 video only: ≤6 references after the first frame (each adds a surcharge)
-  aspectRatio?;                  // Gen8.1 video only: 'auto' (the first frame's ratio) or a ratio
-  audioCreationId?: string;      // Gen8.1 video only: an uploaded MP3 (uploads.audio) as the audio reference — counts as one more reference
+  videoModel?: 'default' | 'next';   // leave unset · 'next' = the channel kept for the next engine (see me().modelChannels)
+  duration?;                     // exact seconds: one value of me().videoDurations (else 400 INVALID_DURATION); default 5
+  refCreationIds?: string[];     // ≤6 references after the first frame (each adds a surcharge)
+  aspectRatio?;                  // 'auto' (the first frame's ratio, default) or a ratio
+  audioCreationId?: string;      // an uploaded MP3 (uploads.audio) as the audio reference — counts as one more reference
   audioUse?: 'music' | 'voice';  // soundtrack / sound design (default) · a voice sample the speaking character follows
-  quality?; style?; enhanced?; frameInterpolation?; allowNSFW?; clientToken?;   // enhanced: TIXI on style 'raw' (other styles always run TIXI) · frameInterpolation: Video only
+  quality?; style?; enhanced?; allowNSFW?; clientToken?;   // quality: an allowed id of me().qualities.video · enhanced: TIXI on style 'raw' (other styles always run TIXI) · empty prompt on 'raw' / 'auto': runs the 'action' style
+  frameInterpolation?;           // @deprecated (3.2.0): ignored, clips render at the engine's native 24 fps
 }
 ```
 
@@ -209,7 +211,7 @@ vignette's bytes with `cdn.fetch(style.thumbnailCdnId)`.
 
 ```ts
 uploads.image(input: UploadInput): Promise<Creation>
-uploads.audio(input: UploadInput): Promise<Creation>   // an MP3 (5 min max, Holder+) → the audio reference of a Gen8.1 video clip
+uploads.audio(input: UploadInput): Promise<Creation>   // an MP3 (5 min max, from Explorer, like video) → the audio reference of a clip
 uploads.checkDuplicate(md5: string, folderId?: string, signal?): Promise<DuplicateCheck>
 
 interface UploadInput {
@@ -293,28 +295,32 @@ are rounded to whole pixels. `fetch` / `toBlob` / `toDataUrl` still accept a bar
 ```ts
 interface Account {
   userId; username?; creditUsd; tier; canDisableWatermark?; key: KeyContext;
-  quality?: { ultraImage; ultraVideo; ultimateImage; ultimateVideo };   // tier-gated caps (SDK ≥ 2.5.4)
-  qualities?: { image: QualityPreset[]; video: QualityPreset[]; videoNext?: QualityPreset[]; imageNext?: QualityPreset[] };   // every preset with `allowed` + `recommended`; imageNext = the Gen8.1 images presets
-  videoDurations?: { value; label; locked; recommended? }[]; defaultVideoDuration?  // 5 s
-  canUseVideo?;                                                          // video (and Gen8.1 video) open to the tier
-  canUseImageNext?;                                                      // Gen8.1 images (imageModel 'next') open to the tier and the key (SDK ≥ 2.8.0)
-  videoDurationsNext?: { value; label; locked; recommended? }[]; defaultVideoDurationNext?   // Gen8.1 video, when open
-  modelChannels?: { video: { default; next }; image: { default; next } }  // engine id behind each channel, null = off
+  quality?: { ultraImage; ultraVideo; ultimateImage; ultimateVideo };   // tier-gated caps on the default channel's ladder (SDK ≥ 2.5.4)
+  qualities?: { image: QualityPreset[]; video: QualityPreset[]; videoNext?: QualityPreset[]; imageNext?: QualityPreset[] };   // per channel, the presets of its engine with `allowed` + `recommended`; *Next empty while next is closed
+  videoDurations?: { value; label; locked; recommended? }[]; defaultVideoDuration?  // exact seconds, tier lock resolved; default 5 s
+  canUseVideo?;                                                          // video open to the tier (from Explorer)
+  canUseImageNext?;                                                      // the image next channel open to the tier and the key (SDK ≥ 2.8.0)
+  videoDurationsNext?: { value; label; locked; recommended? }[]; defaultVideoDurationNext?   // the next channel; [] / absent while closed
+  modelChannels?: { video: { default; next }; image: { default; next } }  // engine id behind each channel ('gen8'), null = closed
+  modelLabels?: { video: { default; next }; image: { default; next } }    // ModelLabel { engine; family; label } per channel, null = closed (SDK ≥ 3.2.0)
+  promptMaxChars?; promptMaxCharsNext?: { tier; max }                   // the prompt cap of the tier (1,500 → 20,000), and the tier that raises it
 }
 interface QualityPreset { id; name; description; allowed; recommended }
-interface KeyContext { keyId; label; scopes: Scope[]; spendLimitUsd: number|null; spentUsd; modelChannels?: ('default'|'next')[] }   // modelChannels: the channels this key's policy may submit to (absent = every channel)
+interface KeyContext { keyId; label; scopes: Scope[]; spendLimitUsd: number|null; spentUsd; modelChannels?: ('default'|'next')[];
+  maxQuality?; maxVideoQuality?; maxVideoDurationSec? }   // modelChannels: the channels this key's policy may submit to (absent = every channel); the max* ceilings of a key policy (SDK ≥ 3.2.0; maxVideoQuality is high at most for a bot key and for the Telegram bots): above them 403 KEY_POLICY_QUALITY / KEY_POLICY_DURATION, while 'auto' and similar are brought under them
 type Scope = 'read' | 'generate' | 'manage' | 'publish' | 'finance'
 
-interface QueueTicket { queueId; status: QueueStatus; costUsd? }   // costUsd present when a charge applied
-interface QueueState { …; videoModel?: 'default' | 'next'; imageModel?: 'default' | 'next' }   // 'next' = a Gen8.1 video clip / a Gen8.1 images job
+interface QueueTicket { queueId; status: QueueStatus; quality?; duration?; costUsd? }   // quality: the resolved preset · duration: a video job's queued length (3.2.0) · costUsd present when a charge applied
+interface QueueState { …; videoModel?: 'default' | 'next'; imageModel?: 'default' | 'next'; videoEngine?; imageEngine? }   // the channel submitted on, and the engine that renders it
 interface ApiErrorBody { error?; message?; [key: string]: unknown } // raw parsed error payload (err.details)
 
 interface GenerationResult extends Creation { queueId; costUsd? }
 interface Creation {
-  creationId; prompt?; description?; toolKind?; style?; quality?; aiModel?;   // aiModel 'gen8.1' = rendered on a next channel (rows rendered before the Gen8.1 release keep 'gen8.0')
-  videoModel?: 'default' | 'next'; imageModel?: 'default' | 'next';          // the channel that rendered the row (SDK ≥ 2.8.0)
+  creationId; prompt?; description?; toolKind?; style?; quality?; aiModel?;   // aiModel: the versioned model ('gen8.1'; older rows 'gen7.2' / 'gen8.0'; wallpaper-resize keeps its own engine's)
+  videoModel?: 'default' | 'next'; imageModel?: 'default' | 'next';          // the channel the row was submitted on (SDK ≥ 2.8.0)
+  videoEngine?; imageEngine?;                                                 // the engine that rendered it ('gen8') — classify history by this (SDK ≥ 3.2.0)
   cdnId?; downloadUrl?; width?; height?; isUploaded?; source?;
-  mediaKind?: 'image' | 'video' | 'audio'; duration?; hasAudio?;   // duration in seconds (clips and audio uploads); hasAudio: a Gen8.1 video clip or an audio upload
+  mediaKind?: 'image' | 'video' | 'audio'; duration?; hasAudio?;   // duration in seconds (clips and audio uploads); hasAudio: a clip with sound or an audio upload
   isCloned?; clonedFromCreationId?;         // single-creation fetches only
   folderId?; inTrash?; isPublicShared?;     // owner rows
   likes?; isLiked?; isOwner?;               // likes = total count; isLiked = the CALLING account
@@ -322,8 +328,8 @@ interface Creation {
   creationDate?; raw?
   // source: 'web' | 'sdk' | 'mcp' | 'api' — creation origin (SDK ≥ 2.0.1)
 }
-interface QueueState { queueId; status; quality?; videoModel?; imageModel?; costUsd?; creationId?; cdnId?; downloadUrl?; error?; errorCode?; errorMessage?; createdAt?; startedAt?; completedAt? }
-// startedAt (SDK ≥ 2.8.0, server ≥ 2.5.0): when a worker picked the job up — absent while it still waits; with createdAt it gives the elapsed render time of a long Gen8 clip.
+interface QueueState { queueId; status; quality?; videoModel?; imageModel?; videoEngine?; imageEngine?; costUsd?; creationId?; cdnId?; downloadUrl?; error?; errorCode?; errorMessage?; createdAt?; startedAt?; completedAt? }
+// startedAt (SDK ≥ 2.8.0, server ≥ 2.5.0): when a worker picked the job up — absent while it still waits; with createdAt it gives the elapsed render time of a long clip.
 // errorCode / errorMessage (SDK ≥ 2.5.6): machine code + readable sentence on failed / timeout / expired jobs;
 // error stays the raw outcome string. GenerationFailedError exposes the same errorCode / errorMessage getters.
 type QueueStatus = 'pending'|'pendingCharge'|'processing'|'inProgress'|'completed'|'failed'|'cancelled'|'dismissed'|'timeout'|'expired'

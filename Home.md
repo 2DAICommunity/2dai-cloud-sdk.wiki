@@ -1,8 +1,7 @@
 # 2dai-cloud-sdk
 
 Typed JavaScript/TypeScript client for the [2DAI](https://2dai.io) generation
-API. Generate images and video — including the two **Gen8.1** engines: Gen8.1 video,
-the next video engine with sound, and Gen8.1 images with 6 references — upload references, organise your cloud drive,
+API. Generate images (up to 6 references, legible text) and video **with sound** — upload references, organise your cloud drive,
 and download results — all with an API key. Node 18+ and modern browsers, zero
 runtime dependencies.
 
@@ -23,24 +22,24 @@ await client.download(gen, { savePath: './fox' }); // → ./fox.jpg
 
 | Area | Namespace | Highlights |
 |---|---|---|
-| Generate | `client.generate` | `image` (incl. **Gen8.1 images** via `imageModel: 'next'`), `imageWithRefs` (incl. smart edit), `artisticStyle`, `wallpaper`, `video` (incl. **Gen8.1 video** via `videoModel: 'next'`), `similar` — auto-polls to completion |
+| Generate | `client.generate` | `image` (up to 6 references), `imageWithRefs` (incl. smart edit), `artisticStyle`, `wallpaper`, `video` (with sound, first frame + 6 references, audio reference), `similar` — auto-polls to completion |
 | Artistic styles | `client.artisticStyles` | the curated styles behind `generate.artisticStyle` |
 | Upload | `client.uploads` | bring your own image/gif/mp4/m4v, file it into a folder, md5 dedup pre-flight |
 | Cloud drive | `client.folders`, `client.creations` | lenses + search, folders & groups, likes, bulk actions, trash/restore, publish, the public feed |
 | Download | `client.cdn` | authenticated bytes / file / Blob / data-URL |
 | Stats | `client.stats` | storage, streak, volume + spend, most-used refs |
 | Wallet (read-only) | `client.finance` | balance, tier, transactions — opt-in `finance` scope |
-| Account | `client.me()` | credit, tier, key scopes & spend |
+| Account | `client.me()` | credit, tier, key scopes & spend, the engine per channel, the presets and lengths open to the tier |
 
 ## Pages
 
 - **[Getting Started](Getting-Started)** — install, get a key, first generation, config
-- **[Generating](Generating)** — images, Gen8.1 images, references, smart edit, artistic styles, wallpaper, video, Gen8.1 video, the queue
+- **[Generating](Generating)** — images, references, smart edit, artistic styles, wallpaper, video with sound, the queue
 - **[Uploads](Uploads)** — push local media into your library, filing + dedup
 - **[Cloud Drive](Cloud-Drive)** — lenses, search, folders & groups, likes, bulk actions, the feed
 - **[Downloading](Downloading)** — the CDN wrapper
 - **[Stats & Wallet](Stats-and-Wallet)** — account analytics + read-only wallet data
-- **[About the Models](About-the-Models)** — Gen 7.2 stack, Gen8.1 (video with sound, images), 2DAI❤️ART, private cloud
+- **[About the Models](About-the-Models)** — the engine per channel (`me().modelLabels`), the `next` channels, 2DAI❤️ART, private cloud
 - **[Keys & Scopes](Keys-and-Scopes)** — scope matrix, spend caps, key hygiene
 - **[Error Handling](Errors)** — typed errors you can branch on
 - **[Troubleshooting](Troubleshooting)** — client-side codes, browser notes, retries & pagination
@@ -50,17 +49,16 @@ await client.download(gen, { savePath: './fox' }); // → ./fox.jpg
 
 ## Key facts
 
-- **Gen8.1 images.** `generate.image({ imageModel: 'next', … })` runs
-  our next image engine: up to 6 references kept natively,
-  legible text, long literal prompts, the same quality ids. Holder and up —
-  `me().canUseImageNext` and `me().qualities.imageNext` say what the account
-  may submit; each reference adds a surcharge on both image models.
-- **Gen8.1 video.** `generate.video({ videoModel: 'next', … })` runs
-  our next video engine: clips **with sound**, from a first
-  frame plus up to 6 references that stay consistent. Lengths and presets
-  follow the account (`me().videoDurationsNext`, `me().qualities.videoNext`) —
-  `fast` and 1 to 10 s from Holder, `normal` from Believer, `high` from
-  Supporter, every preset and up to 20 s at Founder.
+- **Engines per channel.** `generate.image` and `generate.video` run the Gen8 engines on their default
+  channel; `me().modelLabels` names them (today Gen8.1). Images keep up to 6 references natively, with legible
+  text and long literal prompts; clips come **with sound**, from a first frame plus up to 6 references, with an
+  optional ratio and audio reference.
+- **Presets and lengths follow the tier.** `me().qualities` lists the presets open to the account,
+  `me().videoDurations` the lengths in exact seconds (1, 5, 8, 10, 12, 15, 17, 20, opened by tier). Video opens at
+  Explorer. See [Generating](Generating#tiers).
+- **`next` is kept for the next engine.** Until 2026-11-17 it serves the same engine as the default channel; after
+  that it answers 400 `VIDEO_MODEL_UNAVAILABLE` / `IMAGE_MODEL_UNAVAILABLE`, uncharged, until an engine opens it
+  (see `me().modelChannels`). Leave `videoModel` / `imageModel` unset.
 - **Async generation.** Every generation goes through a queue. `generate.*`
   polls to completion by default and returns the finished creation; pass
   `{ wait: false }` for the ticket.
@@ -71,6 +69,6 @@ await client.download(gen, { savePath: './fox' }); // → ./fox.jpg
   needs a scope your key lacks.
 - **Not on JavaScript?** Everything here is plain HTTP — see the
   **[REST API](REST-API)** page for endpoints, payloads and curl examples.
-- **Proprietary Gen 7.2 stack on 2DAI's private cloud** — same weights the
+- **Proprietary stack on 2DAI's private cloud** — same weights the
   studio uses, not resold third-party access. See
   **[About the Models](About-the-Models)**.

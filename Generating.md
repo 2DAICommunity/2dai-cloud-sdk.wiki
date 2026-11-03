@@ -20,50 +20,65 @@ Parameters (`ImageParams`):
 | Field | Notes |
 |---|---|
 | `prompt` | required |
-| `imageModel` | `'default'` (Gen 7.2, default) or `'next'` — **Gen8.1 images**, see [below](#gen81-images) |
+| `imageModel` | leave it unset (`'default'`); `'next'` is kept for the next engine — see [Channels](#channels-and-engines) |
 | `style` | style id, or `'auto'` (default) |
-| `quality` | quality id, or `'auto'` (default). Recommended: `'max'` (best balance of detail and price); `'ultimate'` for the highest resolution. `ultra` / `ultimate` are tier-gated — `client.me()` lists the presets your account may submit |
+| `quality` | quality id, or `'auto'` (default). Every preset above `normal` is tier-gated — see [Tiers](#tiers); `me().qualities.image` lists what the account may submit and flags the recommended one (`max`) |
 | `aspectRatio` | `'1:1'`, `'16:9'`, `'9:16'`, `'4:3'`, `'3:4'`, `'3:2'`, `'2:3'` |
 | `width` / `height` | explicit dims (override `aspectRatio`) |
-| `negativePrompt` | things to avoid — optional; applied by Gen8.1 images, the Gen7 image engine renders without it |
+| `negativePrompt` | things to avoid — optional; applied at every preset |
 | `enhanced` | rewrite the prompt with TIXI first — see [Prompt enhancement](#prompt-enhancement-tixi) |
 | `allowNSFW` | opt in where your account permits |
-| `refCreationIds` | soft-conditioning references: up to 3, up to 6 with `imageModel: 'next'` (strict — `TOO_MANY_REFS`); each adds a surcharge |
+| `refCreationIds` | references kept natively: up to 6 (strict — `TOO_MANY_REFS`); each adds a surcharge (+7 % of the preset) |
 
-### Gen8.1 images
+### Channels and engines
 
-`imageModel: 'next'` runs **Gen8.1 images**, 2DAI's next image
-engine. It keeps up to **6** `refCreationIds` natively (characters, products,
-places that stay recognisable), renders legible text in the picture and
-honours long, literal prompts — describe the scene plainly rather than in
-keyword lists, and refer to each reference by what it shows ("the singer with
-the red braids"), never by its position ("the second reference"). The quality ids are the same (`fast` … `ultimate`; `auto`
-follows the default model's tier rule — from Holder, a weighted draw over `max` / `ultra` / `ultimate`
-among the presets your tier may submit), each preset priced on render time (about 1.1 to 1.9 times the Gen 7.2 price),
-and every reference adds a surcharge on both models — `costUsd` on the ticket
-is the truth. The channel opens at **Holder**: read `me().canUseImageNext`
-and `me().qualities.imageNext` (same ids, `allowed` resolved for the account
-and the key's channel policy) instead of guessing; below the gate the submit
-is a 403 `TOOL_NOT_ALLOWED_FOR_TIER` (`tool: 'image-next'`, with the tier
-that opens it), a preset above the tier a 403 `QUALITY_NOT_ALLOWED_FOR_TIER`,
-a key whose policy stops at `default` a 403 `KEY_POLICY_CHANNEL`, and an
-engine that is off a 400 `IMAGE_MODEL_UNAVAILABLE` — all before any charge.
-Finished creations are stamped `aiModel: 'gen8.1'` (rows rendered before the Gen8.1 release keep `'gen8.0'`) with `imageModel: 'next'`;
-`generate.similar` on such a row re-runs it on Gen8.1 images. The other image tools
-(`imageWithRefs`, `artisticStyle`, `wallpaper`) stay on Gen 7.2 for now.
+`generate.image` and `generate.video` run on the **default channel**, served today by the **Gen8** engines —
+`me().modelChannels` gives the engine id per channel (`'gen8'`), `me().modelLabels` its display name (`Gen8.1`).
+Every rule of a channel (presets, lengths, reference caps, sound, price) follows the engine behind it, so read
+them from `me()` rather than assuming them.
+
+`next` (`imageModel: 'next'`, `videoModel: 'next'`) is kept for the next engine. Until 2026-11-17 it serves the same
+engine as the default channel; after that it answers 400 `IMAGE_MODEL_UNAVAILABLE` / `VIDEO_MODEL_UNAVAILABLE`,
+uncharged, with a `message` that says what to send instead, until an engine opens it (see `me().modelChannels`).
+Leave both parameters unset.
+
+The Gen8 image engine keeps up to **6** `refCreationIds` natively (characters, products, places that stay
+recognisable), renders legible text in the picture and honours long, literal prompts — describe the scene plainly
+rather than in keyword lists, and refer to each reference by what it shows ("the singer with the red braids"), never
+by its position ("the second reference"). Each preset is priced on render time and every reference adds a
+surcharge — `costUsd` on the ticket is the truth. Finished creations are stamped `aiModel: 'gen8.1'` and
+`imageEngine: 'gen8'`.
 
 ```ts
-const me = await client.me();
-if (me.canUseImageNext) {
-  const poster = await client.generate.image({
-    imageModel: 'next',
-    prompt: 'a concert poster titled "NEON TIDE": the singer with the red braids on the neon-lit festival stage, bold white typography, rain and neon',
-    refCreationIds: [singer.creationId, venue.creationId],   // ≤6, kept recognisable
-    quality: 'max',
-    aspectRatio: '2:3',
-  });
-}
+const poster = await client.generate.image({
+  prompt: 'a concert poster titled "NEON TIDE": the singer with the red braids on the neon-lit festival stage, bold white typography, rain and neon',
+  refCreationIds: [singer.creationId, venue.creationId],   // ≤6, kept recognisable
+  quality: 'auto',                                         // or an allowed id of me().qualities.image
+  aspectRatio: '2:3',
+});
 ```
+
+### Tiers
+
+Presets and video lengths open by tier. `me().qualities` and `me().videoDurations` resolve them for the calling
+account — read them instead of this table, which is the reference at the time of writing:
+
+| Tier | Image presets | Video presets | Video lengths |
+|---|---|---|---|
+| Guest | `fast`, `normal` | — (no video) | — |
+| Explorer | + `high` | `fast` | 1, 5 s |
+| Holder | + `max` | + `normal` | + 8 s |
+| Believer | + `ultra` | + `high` | + 10 s |
+| Supporter | + `ultimate` | `fast`, `normal`, `high` | + 12 s |
+| Founder | every preset | + `max`, `ultra`, `ultimate` | + 15, 17, 20 s |
+
+Recommended: `max` for images, `high` for video, 5 s clips (the default length). `quality: 'auto'` picks within the
+tier — images: `normal` for a Guest, `high` for an Explorer, from Holder a weighted draw over `max` / `ultra` /
+`ultimate` among the presets the tier opens; video: `high` when the tier opens it, else the best of `normal` /
+`fast`, never `ultra` / `ultimate`. A preset above the tier is a 403 `QUALITY_NOT_ALLOWED_FOR_TIER` and a length
+above it a 403 `INSUFFICIENT_TIER`, both naming the tier that opens it, before any charge (a
+[`similar`](#generate-similar) steps down instead). The reference tools
+below follow the image column.
 
 ### Prompt enhancement (TIXI)
 
@@ -116,7 +131,7 @@ is the only case where a reworded prompt is the way forward.
 ## Reference tools
 
 `imageWithRefs` covers the ref-driven tools. All three render on the Gen8 image
-engine, which reads every reference natively (up to 6 per tool):
+engine, which reads every reference natively (up to 6 per tool), with the image presets of [Tiers](#tiers):
 
 ```ts
 // character-ref: keep the same character across a new scene — 1–6 refs
@@ -162,16 +177,18 @@ is charged, rather than silently dropping the extras:
 
 | Tool | Max refs |
 |---|---|
-| `generate.image` (`refCreationIds`) | 3 · 6 with `imageModel: 'next'` |
+| `generate.image` (`refCreationIds`) | 6 |
 | `character-ref` | 6 |
 | `style-transfer` | 6 |
 | `smart-edit` | 6 (refs[0] = the image to edit) |
+| `generate.artisticStyle` (`refCreationIds`) | 6 |
 | `generate.wallpaper` (`refCreationIds`) | 3 |
+| `generate.video` | the first frame + 6 `refCreationIds` |
 
 ## Wallpaper-resize
 
 Expand a stored creation into a wallpaper dimension — the same tool as the
-studio's wallpaper maker. Quality is always **Ultra** (there is no quality
+studio's wallpaper maker, on its own engine. Quality is always **Ultra** (there is no quality
 picker), and the `dimension` is what drives the price:
 
 ```ts
@@ -211,71 +228,42 @@ asks for a signature. Billed like `style-transfer`; the tool is Explorer+.
 
 ## Video
 
-Animate an existing still creation:
-
-```ts
-const vid = await client.generate.video({
-  prompt: 'slow camera push-in, gentle parallax',
-  inputCreationId: gen.creationId,
-  duration: 5,        // seconds; longer durations are tier-gated
-});
-await client.download(vid, { savePath: './clip' }); // → ./clip.mp4
-```
-
-Video lengths are 5, 6 or 7 s (7 needs Supporter+); 5 s is the recommended
-shot. `frameInterpolation: true` doubles the frame rate for twice the price.
-
-**Styles and TIXI.** Every video style except `'raw'` (and `'auto'`) runs TIXI on
-your prompt — the style's guidance only exists through that rewrite, so it cannot
-be switched off. `style: 'raw'` sends the prompt verbatim; add `enhanced: true` to
-have TIXI write the motion scenario (Video) or the full Gen8.1 video brief (shots,
-pictures, sound) from a short idea. A prompt starting with `tixi ` adds a thinking
-pass (the word is dropped from what TIXI reads). No extra credit either way; your
-text stays in `Creation.prompt`, TIXI's version in `raw.finalPrompt`.
-
-### Gen8.1 video
-
-`videoModel: 'next'` runs **Gen8.1 video**, 2DAI's next video
-engine. Clips come out **with sound**, from a first frame (`inputCreationId`)
-plus up to 6 `refCreationIds` — characters, props and places that stay
-consistent through the clip (each adds a surcharge) — with an optional
-`aspectRatio` (`'auto'` keeps the first frame's ratio; `frameInterpolation`
-does not apply). Lengths and presets follow the account: `fast` quality and
-1, 5, 8 or 10 s from Holder, `normal` from Believer, `high` from Supporter, every
-preset and 12, 15, 17 or 20 s at Founder —
-read `me().videoDurationsNext` and `me().qualities.videoNext` instead of
-guessing; a length or preset the account may not submit is refused with a
-403 (`INSUFFICIENT_TIER` / `QUALITY_NOT_ALLOWED_FOR_TIER`) before any charge.
-Price follows the render time, which grows faster than the length (8 s ≈ 1.7–2.2×,
-10 s ≈ 2.2–3.4×, 20 s ≈ 6–12× the 5 s price, higher presets at the top of each range),
-+5 % per reference after the first frame, the audio reference included.
-A 1 s clip carries almost no sound. Long clips render for several minutes:
-the SDK waits up to 20 minutes on a `next` clip (`timeoutMs` overrides it),
-or pass `{ wait: false }` and collect the ticket. The clip can follow an
-**audio reference** of yours: `uploads.audio()` an MP3 (5 min max, Holder+) and
-pass `audioCreationId` with `audioUse: 'music'` (soundtrack / sound design) or
-`'voice'` (a voice sample the speaking character follows) — it counts as one
-more reference for the price; 400 `AUDIO_REF_NEXT_ONLY` on the default model,
-`INVALID_AUDIO_REF` when the creation is not an audio file. With `style:
-'raw'` you bring the scenario yourself — the opening frame, the shots in
-order, and the sound you expect; add `enhanced: true` (or any other style) and
-TIXI writes the full brief around your idea and the audio.
+Animate an existing still creation into a clip **with sound**, from the first frame (`inputCreationId`) plus up to
+6 `refCreationIds` — characters, props and places that stay consistent through the clip (each adds 5 % of the
+price) — with an optional `aspectRatio` (`'auto'`, the default, keeps the first frame's ratio):
 
 ```ts
 const clip = await client.generate.video({
-  videoModel: 'next',
   prompt: 'the kite surfer lands on the beach, waves at the camera, the crowd cheers',
   inputCreationId: beach.creationId,        // the opening frame
   refCreationIds: [surferId, dogId],        // optional, ≤6 — kept consistent
-  duration: 10,                             // one of me().videoDurationsNext
+  duration: 5,                              // one of me().videoDurations
   aspectRatio: '16:9',                      // or 'auto'
 });
 await client.download(clip, { savePath: './landing' }); // → ./landing.mp4
+```
 
-// With an audio reference: your MP3 as the soundtrack, or 'voice' for a voice sample
+**Lengths.** `duration` is in exact seconds: one `value` of `me().videoDurations` (1, 5, 8, 10, 12, 15, 17 or 20,
+opened by tier — see [Tiers](#tiers)); omitted, the server uses `me().defaultVideoDuration` (5 s). Any other length
+— the retired 6 / 7 s included — is a 400 `INVALID_DURATION` (`DurationError`, `allowed` lists the lengths),
+uncharged. Clips render at the length asked at 24 fps; `duration` on the creation is measured on the file, up to
+about 0.25 s longer (a 1 s clip runs about 1.6 s and carries almost no sound). Video opens at **Explorer**; below it
+the submit is a 403 `TOOL_NOT_ALLOWED_FOR_TIER`, uncharged.
+
+**Price** follows the render time, which grows faster than the length (8 s ≈ 1.7–2.2×, 10 s ≈ 2.2–3.4×, 20 s ≈
+6–12× the 5 s price, higher presets at the top of each range), +5 % per reference after the first frame, the audio
+reference included. `costUsd` on the ticket is the truth. Clips render for minutes: the SDK waits up to 20 minutes
+on a video (`timeoutMs` overrides it), or pass `{ wait: false }` and collect the ticket. A `TimeoutError` never
+cancels the job — collect it with `queue.waitFor(queueId)` rather than submitting again.
+
+**Audio reference.** The clip can follow an MP3 of yours: `uploads.audio()` it (5 min max, from Explorer, like
+video) and pass `audioCreationId` with `audioUse: 'music'` (soundtrack / sound design) or `'voice'` (a voice sample
+the speaking character follows) — it counts as one more reference for the price; `INVALID_AUDIO_REF` when the
+creation is not an audio file.
+
+```ts
 const track = await client.uploads.audio({ path: './surf-theme.mp3' });
 const scored = await client.generate.video({
-  videoModel: 'next',
   prompt: 'the surfer lands as the chorus hits, the crowd cheers',
   inputCreationId: beach.creationId,
   audioCreationId: track.creationId,
@@ -283,6 +271,33 @@ const scored = await client.generate.video({
   duration: 8,
 });
 ```
+
+`frameInterpolation` is deprecated and ignored: clips come out at the engine's native 24 fps.
+
+**Styles and TIXI.** Every video style except `'raw'` (and `'auto'`) runs TIXI on
+your prompt — the style's guidance only exists through that rewrite, so it cannot
+be switched off. `style: 'raw'` sends the prompt verbatim; add `enhanced: true` to
+have TIXI write the full brief (shots, pictures, sound) from a short idea. A prompt starting with `tixi ` adds a thinking
+pass (the word is dropped from what TIXI reads). No extra credit either way; your
+text stays in `Creation.prompt`, TIXI's version in `raw.finalPrompt`.
+
+**No prompt.** A clip sent with an empty `prompt` on `'raw'` or `'auto'` (the default) runs the **Action** style,
+exactly as if you had passed `style: 'action'`: TIXI writes the brief from the first frame. With another style, an
+empty prompt runs that style's own motion line.
+
+**Writing a clip yourself** (`style: 'raw'`) — the shape TIXI follows:
+
+- The first frame is the opening shot: describe the scene as it is at 0 s (place, light, who is there), then the
+  changes in the order they happen. Do not announce the ending up front.
+- About one shot per 1.7–2 s: 1 s = 1 shot, 5 s = 2–3, 8 s = 4, 10 s = 5, 12 s = 6, 15 s = 8, 17 s = 10, 20 s = 12,
+  at least 1.5 s each; under 3 s keep one continuous shot. One camera idea per shot, about one action and one
+  reaction.
+- Give every reference one job (identity, wardrobe, product, place, style) and anchor each subject with concrete
+  details — face, hair, garments and their colours — rather than "the same woman"; naming the colours of the
+  subjects and of the light helps keep them steady from shot to shot.
+- Write each sound next to the action that makes it, spoken lines in quotes with their language, and music as
+  instruments, tempo and dynamics.
+- Ask for on-screen text only when you need it, in quotes; otherwise say there is none.
 
 ## Generate similar
 
@@ -297,7 +312,11 @@ const ticket = await client.generate.similar(gen, { wait: false });
 ```
 
 The new creation records its parent in `raw.retriedFromCreationId`. Works for
-image, ref-tool, edit and video rows. Two kinds of rows can't be re-derived
+image, ref-tool, edit and video rows. It replays on the engine that serves the source's kind today: a clip rendered
+on an older engine comes back with sound at the Gen8 length nearest to its rendered length, and a row from the
+`next` channel replays on the default channel. The server never refuses a similar for a length or a preset the
+account has lost: the clip steps down to the longest length the tier and the key allow, a locked preset replays as
+`'auto'`; the ticket's `duration` and `quality` give what was queued. Two kinds of rows can't be re-derived
 and reject with a 400 `ValidationError`: **raw uploads** (nothing was
 generated) and **wallpaper-resize** outputs (`REGEN_UNSUPPORTED_TOOL`).
 There's no params override — `similar` is deliberately "the same again"; to
@@ -307,7 +326,7 @@ change anything, submit through the normal `generate.*` method instead.
 
 ```ts
 // Get the ticket now
-const { queueId, costUsd } = await client.generate.image({ prompt: '…' }, { wait: false });
+const { queueId, costUsd, quality } = await client.generate.image({ prompt: '…' }, { wait: false });   // a video ticket adds `duration`
 
 // Poll yourself
 const state = await client.queue.waitFor(queueId, { intervalMs: 2000, timeoutMs: 300_000 });
@@ -358,7 +377,7 @@ not visible to the account (neither yours nor public) is refused with a 404
 `CREATION_NOT_FOUND` naming the ids in `missingCreationIds`, before any
 charge. The worker then reads the files **when it picks the ticket up**: an
 optional reference you trash or delete while the ticket is still pending
-(Image-tool refs, identity refs, extra Gen8.1 video refs) is left out of the
+(Image-tool refs, identity refs, extra video refs) is left out of the
 render — the job completes without it and the price is unchanged (image
 channels bill every reference at submit); a primary the tool cannot render
 without (the first frame of a video, the wallpaper source, the smart-edit

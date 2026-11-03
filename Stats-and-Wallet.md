@@ -62,6 +62,8 @@ const t = await client.stats.top();
 t.topRefs;      // [{ referenceCreationId, useCount, suggestedTool, latestUsedAt,
                 //    suggestedConfig: { quality, style, motionStyle, requestedDuration,
                 //                       isEnhanced, frameInterpolation } }, …]
+                // older rows may hold retired values (requestedDuration 6.5 / 7.5, frameInterpolation true):
+                // pick the length from me().videoDurations before replaying a suggestion
 t.topStyles;    // [{ style, count }, …]
 t.topKeywords;  // [{ tag, count }, …]
 t.cache;        // same freshness contract as overview
@@ -194,6 +196,10 @@ settings, the same data the pricing page shows:
 const tiers = await client.finance.tiers();
 // [{ key: 'tier1', name: 'Explorer', valueUSD: 300, icon?, color?, settings? }, …]
 ```
+
+`settings` is the raw per-tier record the platform uses (feature flags such as `canUseVideo`, the per-preset
+quality flags of each engine, upload caps). Its keys are not typed and may be renamed when an engine changes:
+to know what the calling account may submit, read `me().qualities` and `me().videoDurations` instead.
 
 ## Putting it together
 
