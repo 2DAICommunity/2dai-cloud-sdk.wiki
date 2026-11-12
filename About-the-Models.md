@@ -16,10 +16,9 @@
 > own engine.
 
 > **The `next` channels** (`videoModel: 'next'`, `imageModel: 'next'`) are kept
-> for the next engine. Until 2026-11-17 they serve the same engine as the default
-> channel; after that they answer 400 `VIDEO_MODEL_UNAVAILABLE` /
-> `IMAGE_MODEL_UNAVAILABLE`, uncharged, until an engine opens them (see
-> `me().modelChannels`).
+> for the next engine. They closed on 2026-11-11: they answer 400
+> `VIDEO_MODEL_UNAVAILABLE` / `IMAGE_MODEL_UNAVAILABLE`, uncharged, until an
+> engine opens them (see `me().modelChannels`).
 
 ## What that means in practice
 

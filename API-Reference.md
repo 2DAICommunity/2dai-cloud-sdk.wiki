@@ -76,7 +76,7 @@ interface VideoParams {
   audioCreationId?: string;      // an uploaded MP3 (uploads.audio) as the audio reference — counts as one more reference
   audioUse?: 'music' | 'voice';  // soundtrack / sound design (default) · a voice sample the speaking character follows
   quality?; style?; enhanced?; allowNSFW?; clientToken?;   // quality: an allowed id of me().qualities.video · enhanced: TIXI on style 'raw' (other styles always run TIXI) · empty prompt on 'raw' / 'auto': runs the 'action' style
-  frameInterpolation?;           // @deprecated (3.2.0): ignored, clips render at the engine's native 24 fps
+  frameInterpolation?;           // @deprecated (3.2.0), not sent since 3.3.1: clips render at the engine's native 24 fps
 }
 ```
 
@@ -341,7 +341,7 @@ interface FolderPage   { folders: Folder[]; nextBeforeDate? }
 type CdnRef = string | { cdnId?; outputCdnId?; downloadUrl? }
 type CreationRef = string | { creationId? }
 
-type AspectRatio = '1:1'|'16:9'|'9:16'|'4:3'|'3:4'|'3:2'|'2:3'
+type AspectRatio = '1:1'|'16:9'|'9:16'|'4:3'|'3:4'|'3:2'|'2:3'|'9:19.5'
 ```
 
 The stats and finance payload types (`StatsOverview`, `StatsGenerations`,

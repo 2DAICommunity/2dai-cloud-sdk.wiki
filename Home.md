@@ -56,9 +56,9 @@ await client.download(gen, { savePath: './fox' }); // → ./fox.jpg
 - **Presets and lengths follow the tier.** `me().qualities` lists the presets open to the account,
   `me().videoDurations` the lengths in exact seconds (1, 5, 8, 10, 12, 15, 17, 20, opened by tier). Video opens at
   Explorer. See [Generating](Generating#tiers).
-- **`next` is kept for the next engine.** Until 2026-11-17 it serves the same engine as the default channel; after
-  that it answers 400 `VIDEO_MODEL_UNAVAILABLE` / `IMAGE_MODEL_UNAVAILABLE`, uncharged, until an engine opens it
-  (see `me().modelChannels`). Leave `videoModel` / `imageModel` unset.
+- **`next` is kept for the next engine.** The next channel closed on 2026-11-11: it answers 400
+  `VIDEO_MODEL_UNAVAILABLE` / `IMAGE_MODEL_UNAVAILABLE`, uncharged, until an engine opens it (see
+  `me().modelChannels`). Leave `videoModel` / `imageModel` unset.
 - **Async generation.** Every generation goes through a queue. `generate.*`
   polls to completion by default and returns the finished creation; pass
   `{ wait: false }` for the ticket.

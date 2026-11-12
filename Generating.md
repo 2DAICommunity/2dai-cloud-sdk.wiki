@@ -23,7 +23,7 @@ Parameters (`ImageParams`):
 | `imageModel` | leave it unset (`'default'`); `'next'` is kept for the next engine — see [Channels](#channels-and-engines) |
 | `style` | style id, or `'auto'` (default) |
 | `quality` | quality id, or `'auto'` (default). Every preset above `normal` is tier-gated — see [Tiers](#tiers); `me().qualities.image` lists what the account may submit and flags the recommended one (`max`) |
-| `aspectRatio` | `'1:1'`, `'16:9'`, `'9:16'`, `'4:3'`, `'3:4'`, `'3:2'`, `'2:3'` |
+| `aspectRatio` | `'1:1'`, `'16:9'`, `'9:16'`, `'4:3'`, `'3:4'`, `'3:2'`, `'2:3'`, `'9:19.5'` (phone full screen) |
 | `width` / `height` | explicit dims (override `aspectRatio`) |
 | `negativePrompt` | things to avoid — optional; applied at every preset |
 | `enhanced` | rewrite the prompt with TIXI first — see [Prompt enhancement](#prompt-enhancement-tixi) |
@@ -37,10 +37,9 @@ Parameters (`ImageParams`):
 Every rule of a channel (presets, lengths, reference caps, sound, price) follows the engine behind it, so read
 them from `me()` rather than assuming them.
 
-`next` (`imageModel: 'next'`, `videoModel: 'next'`) is kept for the next engine. Until 2026-11-17 it serves the same
-engine as the default channel; after that it answers 400 `IMAGE_MODEL_UNAVAILABLE` / `VIDEO_MODEL_UNAVAILABLE`,
-uncharged, with a `message` that says what to send instead, until an engine opens it (see `me().modelChannels`).
-Leave both parameters unset.
+`next` (`imageModel: 'next'`, `videoModel: 'next'`) is kept for the next engine. The next channel closed on
+2026-11-11: it answers 400 `IMAGE_MODEL_UNAVAILABLE` / `VIDEO_MODEL_UNAVAILABLE`, uncharged, with a `message` that
+says what to send instead, until an engine opens it (see `me().modelChannels`). Leave both parameters unset.
 
 The Gen8 image engine keeps up to **6** `refCreationIds` natively (characters, products, places that stay
 recognisable), renders legible text in the picture and honours long, literal prompts — describe the scene plainly
@@ -272,7 +271,7 @@ const scored = await client.generate.video({
 });
 ```
 
-`frameInterpolation` is deprecated and ignored: clips come out at the engine's native 24 fps.
+`frameInterpolation` is deprecated and no longer sent (since 3.3.1): clips come out at the engine's native 24 fps.
 
 **Styles and TIXI.** Every video style except `'raw'` (and `'auto'`) runs TIXI on
 your prompt — the style's guidance only exists through that rewrite, so it cannot

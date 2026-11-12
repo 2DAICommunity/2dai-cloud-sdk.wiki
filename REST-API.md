@@ -174,9 +174,9 @@ seconds (`value` = `label`), with `locked` and `defaultVideoDuration` following 
 same idea. `modelChannels` names the engine behind each channel and `modelLabels`
 its display name. The `next` keys (`qualities.videoNext` / `imageNext`,
 `videoDurationsNext`, `defaultVideoDurationNext`, `canUseImageNext`) describe the
-channel kept for the next engine: until 2026-11-17 they mirror the default channel's
-engine; after that they are empty (`[]`, `false`, absent) and `modelChannels.*.next`
-is `null` — the state shown above. A key with a policy also reports its ceilings in
+channel kept for the next engine. The next channel closed on 2026-11-11, so they are
+empty (`[]`, `false`, absent) and `modelChannels.*.next` is `null` — the state shown
+above — until an engine opens it. A key with a policy also reports its ceilings in
 `key`: `maxQuality`, `maxVideoQuality` (High at most for a bot key and for the
 Telegram bots) and `maxVideoDurationSec`; above them a submit answers
 `403 KEY_POLICY_QUALITY` / `403 KEY_POLICY_DURATION`, uncharged, while an `auto` quality, an omitted `duration` and
@@ -199,9 +199,9 @@ derived `similar` may step it down, see below); `costUsd` is present only when t
 
 `/v1/generate/image` and `/v1/generate/video` run on the **default channel**, served by the Gen8 engines
 (`modelChannels` / `modelLabels` on `GET /v1/me`). `next` (`imageModel` / `videoModel`) is kept for the next
-engine. Until 2026-11-17 it serves the same engine as the default channel; after that it answers
-`400 IMAGE_MODEL_UNAVAILABLE` / `400 VIDEO_MODEL_UNAVAILABLE`, uncharged, with a `message`, until an engine opens
-it (see `modelChannels`). Leave both fields out. Wallpaper resize keeps its own engine.
+engine. The next channel closed on 2026-11-11: it answers `400 IMAGE_MODEL_UNAVAILABLE` /
+`400 VIDEO_MODEL_UNAVAILABLE`, uncharged, with a `message`, until an engine opens it (see `modelChannels`). Leave
+both fields out. Wallpaper resize keeps its own engine.
 
 Presets and video lengths open by tier; `GET /v1/me` resolves them for the account (`qualities`,
 `videoDurations`). Reference at the time of writing:
@@ -300,7 +300,7 @@ as the studio's tool. Endpoint-specific errors: `400 INPUT_CREATION_REQUIRED`,
 | `quality` | | string | `auto` | a preset `qualities.video` allows (see the tier table). `auto` takes `high` when the tier allows it, otherwise the best of `normal` / `fast`, and never `ultra` / `ultimate`. Recommended: `high` |
 | `duration` | | number | `5` | exact seconds: one of `videoDurations` from `GET /v1/me` (1, 5, 8, 10, 12, 15, 17, 20, opened by tier); any other value — the retired `6` / `7` / `6.5` / `7.5` included — is a `400 INVALID_DURATION` with `allowed`, uncharged. 5 s is recommended. The clip renders at the length asked, at 24 fps, with sound (almost none at 1 s); the creation's measured `duration` runs up to about 0.25 s longer (a 1 s clip about 1.6 s) |
 | `inputCreationIds` | | string[] | — | the references after the first frame (characters, props, places): with `inputCreationId`, up to 6 more; alone, the first frame then up to 6 (7 in all). Each one past the first frame adds 5 % of the price; `400 TOO_MANY_REFS` above the cap (the SDK sends its `refCreationIds` here) |
-| `aspectRatio` | | string | `auto` | `auto` keeps the first frame's ratio, or `1:1`, `3:2`, `4:3`, `16:9`, `21:9`, `2:3`, `3:4`, `9:16` |
+| `aspectRatio` | | string | `auto` | `auto` keeps the first frame's ratio, or `1:1`, `3:2`, `4:3`, `16:9`, `21:9`, `2:3`, `3:4`, `9:16`, `9:19.5` |
 | `audioCreationId` | | string | — | one of your uploaded MP3s (`POST /v1/uploads`) as the audio reference; counts as one more reference for the price. `400 INVALID_AUDIO_REF` when the creation is not an audio file, `404 CREATION_NOT_FOUND` when it is not yours |
 | `audioUse` | | string | `music` | `music` = soundtrack / sound design · `voice` = a voice sample the speaking character follows |
 | `frameInterpolation` | | boolean | `false` | deprecated, ignored — clips render at the engine's native 24 fps |
