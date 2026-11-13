@@ -8,7 +8,9 @@
 
 > **The engine behind each channel** is reported by the API, never hard-coded:
 > `me().modelChannels` gives the engine id per channel (`'gen8'`) and
-> `me().modelLabels` its display names (`{ engine: 'gen8', family: 'Gen8', label: 'Gen8.1' }`).
+> `me().modelLabels` its display names (`{ engine: 'gen8', family: 'Gen8', label: 'Gen8.1' }`), and
+> `me().channels` (server 2.9.0, SDK ≥ 3.4.0) what that engine takes: reference cap, sound, aspect ratio,
+> frame rate, presets and lengths with the account's access resolved.
 > Today both default channels (`generate.image`, `generate.video`) run **Gen8.1**:
 > images with up to 6 references kept natively, legible text and long literal
 > prompts; video **with sound**, from a first frame plus up to 6 references,

@@ -157,6 +157,17 @@ No parameters.
   "modelChannels": { "video": { "default": "gen8", "next": null }, "image": { "default": "gen8", "next": null } },
   "modelLabels": { "video": { "default": { "engine": "gen8", "family": "Gen8", "label": "Gen8.1" }, "next": null },
                    "image": { "default": { "engine": "gen8", "family": "Gen8", "label": "Gen8.1" }, "next": null } },
+  "channels": {
+    "video": { "default": { "engine": "gen8", "family": "Gen8", "label": "Gen8.1", "allowed": true,
+                            "qualities": [ … same as qualities.video … ], "durations": [ … same as videoDurations … ],
+                            "defaultDuration": 5, "refs": { "max": 7, "firstFrame": true },
+                            "audio": { "output": true, "reference": true, "uses": ["music", "voice"] },
+                            "aspectRatios": true, "outputFps": 24, "negativePrompt": true, "traits": "…" },
+               "next": null },
+    "image": { "default": { "engine": "gen8", "family": "Gen8", "label": "Gen8.1", "allowed": true,
+                            "qualities": [ … same as qualities.image … ], "refs": { "max": 6 }, "negativePrompt": true, "traits": "…" },
+               "next": null }
+  },
   "promptMaxChars": 20000,
   "key": { "keyId": "5zmvg7rj", "label": "E2E Tests",
            "scopes": ["read","generate","manage","publish"],
@@ -172,7 +183,11 @@ image `max`, video `high`); pick from it instead of discovering locks with a 403
 at submit. `videoDurations` lists the lengths of the default channel in exact
 seconds (`value` = `label`), with `locked` and `defaultVideoDuration` following the
 same idea. `modelChannels` names the engine behind each channel and `modelLabels`
-its display name. The `next` keys (`qualities.videoNext` / `imageNext`,
+its display name. `channels` (server 2.9.0) describes each channel's engine in one place: the same presets and
+lengths as the flat keys, plus what the flat keys do not say — `refs.max` (it counts the first frame when
+`firstFrame` is true: 7 on Gen8 video = the first frame plus up to 6 `refCreationIds`), `audio`, `aspectRatios`,
+`outputFps`, `negativePrompt`, and `allowed` (tier gate, key channel policy and engine access resolved); `null` = the
+channel is closed. Every flat key stays, with its value. The `next` keys (`qualities.videoNext` / `imageNext`,
 `videoDurationsNext`, `defaultVideoDurationNext`, `canUseImageNext`) describe the
 channel kept for the next engine. The next channel closed on 2026-11-11, so they are
 empty (`[]`, `false`, absent) and `modelChannels.*.next` is `null` — the state shown
@@ -311,7 +326,7 @@ The price follows the render time, which grows faster than the length (8 s ≈ 1
 reference included. A clip renders for minutes: poll `GET /v1/queue/:queueId` rather than submitting again.
 
 Endpoint-specific errors: `400 INPUT_CREATION_REQUIRED`,
-`400 INVALID_INPUT_CREATION_ID`, `400 INVALID_DURATION` (`allowed`), `400 INVALID_ASPECT_RATIO` (`allowed`),
+`400 INVALID_INPUT_CREATION_ID`, `400 INVALID_DURATION` (`allowed`, `family`, `channel`, `engine`), `400 INVALID_ASPECT_RATIO` (`allowed`),
 `400 TOO_MANY_REFS`,
 `400 VIDEO_MODEL_UNAVAILABLE` (the `next` channel is closed; `message` says what to send instead),
 `403 TOOL_NOT_ALLOWED_FOR_TIER` (no video below Explorer), `403 INSUFFICIENT_TIER`
@@ -354,8 +369,9 @@ server resolved (what `auto` chose, and what `costUsd` was priced on), `duration
 | 400 | `INVALID_PROMPT`, `INVALID_STYLE`, `INVALID_QUALITY` | — |
 | 402 | `INSUFFICIENT_CREDIT` | `costUsd`, `creditUsd`, `deficitUsd` |
 | 402 | `KEY_SPEND_LIMIT_REACHED` | `costUsd`, `spentUsd`, `spendLimitUsd` |
-| 403 | `QUALITY_NOT_ALLOWED_FOR_TIER` | `quality`, `requiredTier`, `requiredTierName`, `message` |
-| 403 | `TOOL_NOT_ALLOWED_FOR_TIER` | `tool` (`video-next` / `image-next` = the Gen8 video / image gates, `video`, `style-transfer`, `artist-painter`), `requiredTier`, `requiredTierName`, `message` |
+| 403 | `QUALITY_NOT_ALLOWED_FOR_TIER` | `quality`, `family`, `channel`, `engine`, `requiredTier`, `requiredTierName`, `message` |
+| 403 | `TOOL_NOT_ALLOWED_FOR_TIER` | `tool` (`video` / `image` = a generation channel refused, with `family`, `channel` and `engine` — since server 2.9.0, before it `video-next` / `image-next`; else the tool id: `style-transfer`, `artist-painter`), `requiredTier`, `requiredTierName`, `message` |
+| 403 | `INSUFFICIENT_TIER` | `family`, `channel`, `engine`, `requiredTier`, `requiredTierName`, `message` — a `duration` above the tier |
 | 403 | `KEY_POLICY_CHANNEL` | `channel` — the key's `modelChannels` policy does not include it |
 | 403 | `KEY_POLICY_QUALITY` | `maxQuality`, `kind` (`image` / `video`), `message` — the key's policy caps the preset (video: `high` at most for a bot key and for the Telegram bots) |
 | 403 | `KEY_POLICY_DURATION` | `maxVideoDurationSec` — the key's policy caps the clip length |

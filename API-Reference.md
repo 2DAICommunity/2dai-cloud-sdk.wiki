@@ -303,9 +303,14 @@ interface Account {
   videoDurationsNext?: { value; label; locked; recommended? }[]; defaultVideoDurationNext?   // the next channel; [] / absent while closed
   modelChannels?: { video: { default; next }; image: { default; next } }  // engine id behind each channel ('gen8'), null = closed
   modelLabels?: { video: { default; next }; image: { default; next } }    // ModelLabel { engine; family; label } per channel, null = closed (SDK ≥ 3.2.0)
+  channels?: { video: { default: AccountVideoChannel | null; next }; image: { default: AccountImageChannel | null; next } }   // what the engine behind each channel takes, null = closed (SDK ≥ 3.4.0, server 2.9.0); the flat keys above carry the same arrays
   promptMaxChars?; promptMaxCharsNext?: { tier; max }                   // the prompt cap of the tier (1,500 → 20,000), and the tier that raises it
 }
 interface QualityPreset { id; name; description; allowed; recommended }
+interface AccountImageChannel { engine; family; label; displayName?; allowed; qualities: QualityPreset[];
+  refs: { max; firstFrame? }; negativePrompt; traits? }                 // Gen8 images: refs.max 6
+interface AccountVideoChannel extends AccountImageChannel { durations: { value; label; locked; recommended? }[]; defaultDuration;
+  audio: { output; reference; uses: ('music'|'voice')[] }; aspectRatios; outputFps }   // Gen8 video: refs { max: 7, firstFrame: true } = the first frame + up to 6 refCreationIds, sound, 24 fps
 interface KeyContext { keyId; label; scopes: Scope[]; spendLimitUsd: number|null; spentUsd; modelChannels?: ('default'|'next')[];
   maxQuality?; maxVideoQuality?; maxVideoDurationSec? }   // modelChannels: the channels this key's policy may submit to (absent = every channel); the max* ceilings of a key policy (SDK ≥ 3.2.0; maxVideoQuality is high at most for a bot key and for the Telegram bots): above them 403 KEY_POLICY_QUALITY / KEY_POLICY_DURATION, while 'auto' and similar are brought under them
 type Scope = 'read' | 'generate' | 'manage' | 'publish' | 'finance'
