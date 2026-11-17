@@ -17,4 +17,4 @@
 
 ***
 
-**2DAI** · [Website](https://www.2dai.io) · [X](https://x.com/2DAICommunity) · [Telegram](https://t.me/Token2dAI) · [$2DAI chart](https://dexscreener.com/base/0x2b5963f06eb366ecd7c669efde258860cc9b90d4)
+**2DAI** · [Website](https://www.2dai.io) · [Terms](https://www.2dai.io/terms) · [Privacy](https://www.2dai.io/privacy) · [Telegram](https://t.me/Token2dAI) · [X](https://x.com/2DAICommunity) · [Instagram](https://www.instagram.com/2dai.io/) · [YouTube](https://www.youtube.com/@2DAICommunity) · [Reddit](https://www.reddit.com/r/2DAI/) · [TikTok](https://www.tiktok.com/@2daicommunity) · [$2DAI chart](https://dexscreener.com/base/0x2b5963f06eb366ecd7c669efde258860cc9b90d4)

@@ -305,7 +305,10 @@ interface Account {
   modelLabels?: { video: { default; next }; image: { default; next } }    // ModelLabel { engine; family; label } per channel, null = closed (SDK ≥ 3.2.0)
   channels?: { video: { default: AccountVideoChannel | null; next }; image: { default: AccountImageChannel | null; next } }   // what the engine behind each channel takes, null = closed (SDK ≥ 3.4.0, server 2.9.0); the flat keys above carry the same arrays
   promptMaxChars?; promptMaxCharsNext?: { tier; max }                   // the prompt cap of the tier (1,500 → 20,000), and the tier that raises it
+  links?: PlatformLinks                                                  // the 2DAI links, absolute https (SDK ≥ 3.5.0)
 }
+interface PlatformLinks { website; terms; privacy; socials: SocialLink[] }   // https://www.2dai.io, …/terms (Terms of Use), …/privacy
+interface SocialLink { id; name; description; url }                    // telegram, x, instagram, youtube, reddit, tiktok, in the site's order
 interface QualityPreset { id; name; description; allowed; recommended }
 interface AccountImageChannel { engine; family; label; displayName?; allowed; qualities: QualityPreset[];
   refs: { max; firstFrame? }; negativePrompt; traits? }                 // Gen8 images: refs.max 6
@@ -318,6 +321,7 @@ type Scope = 'read' | 'generate' | 'manage' | 'publish' | 'finance'
 interface QueueTicket { queueId; status: QueueStatus; quality?; duration?; costUsd? }   // quality: the resolved preset · duration: a video job's queued length (3.2.0) · costUsd present when a charge applied
 interface QueueState { …; videoModel?: 'default' | 'next'; imageModel?: 'default' | 'next'; videoEngine?; imageEngine? }   // the channel submitted on, and the engine that renders it
 interface ApiErrorBody { error?; message?; [key: string]: unknown } // raw parsed error payload (err.details)
+class ApiError { code; httpStatus; message; details; category?; termsUrl? }   // category / termsUrl: set on a moderation refusal (SDK ≥ 3.5.0), termsUrl always absolute
 
 interface GenerationResult extends Creation { queueId; costUsd? }
 interface Creation {

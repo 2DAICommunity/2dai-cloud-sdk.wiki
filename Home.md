@@ -29,7 +29,7 @@ await client.download(gen, { savePath: './fox' }); // → ./fox.jpg
 | Download | `client.cdn` | authenticated bytes / file / Blob / data-URL |
 | Stats | `client.stats` | storage, streak, volume + spend, most-used refs |
 | Wallet (read-only) | `client.finance` | balance, tier, transactions — opt-in `finance` scope |
-| Account | `client.me()` | credit, tier, key scopes & spend, the engine per channel, the presets and lengths open to the tier |
+| Account | `client.me()` | credit, tier, key scopes & spend, the engine per channel, the presets and lengths open to the tier, the 2DAI links (`links`) |
 
 ## Pages
 
@@ -72,3 +72,25 @@ await client.download(gen, { savePath: './fox' }); // → ./fox.jpg
 - **Proprietary stack on 2DAI's private cloud** — same weights the
   studio uses, not resold third-party access. See
   **[About the Models](About-the-Models)**.
+
+## Links
+
+- **Website** — [www.2dai.io](https://www.2dai.io)
+- **Terms of Use** — [www.2dai.io/terms](https://www.2dai.io/terms) · **Privacy policy** — [www.2dai.io/privacy](https://www.2dai.io/privacy)
+- **Telegram** — [t.me/Token2dAI](https://t.me/Token2dAI) · chat, the free /gen bot, support
+- **X** — [@2DAICommunity](https://x.com/2DAICommunity) · news, launches, drops
+- **Instagram** — [@2dai.io](https://www.instagram.com/2dai.io/) · art and series
+- **YouTube** — [@2DAICommunity](https://www.youtube.com/@2DAICommunity) · videos and sagas
+- **Reddit** — [r/2DAI](https://www.reddit.com/r/2DAI/)
+- **TikTok** — [@2daicommunity](https://www.tiktok.com/@2daicommunity) · short clips
+
+The API sends the same links in `me().links` (SDK ≥ 3.5.0), every URL absolute, so an app shows them without
+hard-coding them:
+
+```ts
+const { links } = await client.me();
+console.log(links?.terms, links?.privacy, links?.website);
+for (const s of links?.socials ?? []) console.log(s.name, s.url); // Telegram, X, Instagram, YouTube, Reddit, TikTok
+```
+
+A moderation refusal carries the Terms link too: see [Moderation refusals](Errors#moderation-refusals).

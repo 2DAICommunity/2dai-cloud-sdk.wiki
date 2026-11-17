@@ -20,7 +20,7 @@ try {
   } else if (err instanceof SpendLimitError) {
     console.log('Key cap reached at', err.spendLimitUsd);
   } else if (err instanceof NsfwRejectedError) {
-    console.log('Blocked by moderation');
+    console.log(err.message, err.termsUrl); // the reason + https://www.2dai.io/terms
   } else if (err instanceof ScopeError) {
     console.log('Key is missing scope:', err.requiredScope);
   } else if (err instanceof ApiError) {
@@ -40,7 +40,7 @@ try {
 | `InsufficientCreditError` | 402 | `INSUFFICIENT_CREDIT` | `costUsd`, `creditUsd`, `deficitUsd` |
 | `SpendLimitError` | 402 | `KEY_SPEND_LIMIT_REACHED` | `costUsd`, `spentUsd`, `spendLimitUsd` |
 | `TierError` | 403 | `*_NOT_ALLOWED_FOR_TIER`, `INSUFFICIENT_TIER` (a `duration` you name above the tier; `generate.similar` steps down instead) | `requiredTier`, `requiredTierName` (the first tier that opens it), `tool` (`TOOL_NOT_ALLOWED_FOR_TIER`: `video` / `image` = a generation channel refused since server 2.9.0, before it `video-next` / `image-next`; else the tool id, `style-transfer`, …) or `quality`; `family` (`'video'` / `'image'`), `channel` and `engine` say where it was refused (SDK ≥ 3.4.0); `message` is a ready sentence (SDK ≥ 2.8.0) |
-| `NsfwRejectedError` | 403 | `NSFW_REJECTED`, `NSFW_REFS_BLOCKED` | `nsfwRate` (rejected) / `blockedCreationIds` (refs) |
+| `NsfwRejectedError` | 403 | `NSFW_REJECTED` (a prompt or an upload), `NSFW_REFS_BLOCKED` (a reference image), and any other answer that carries `termsUrl` (SDK ≥ 3.5.0) — see [Moderation refusals](#moderation-refusals) | `message` (the reason), `category`, `termsUrl` (SDK ≥ 3.5.0), `nsfwRate` (an upload) / `blockedCreationIds` (refs) |
 | `QueueLimitError` | 409 | `QUEUE_LIMIT_REACHED` | `maxPending`, `current` |
 | `NotFoundError` | 404 | `CREATION_NOT_FOUND`, `QUEUE_ITEM_NOT_FOUND`, `NOT_FOUND`, `KEY_NOT_FOUND`, any code-less 404 | — |
 | `RateLimitError` | 429 | (HTTP 429) | — |
@@ -52,6 +52,32 @@ try {
 | `KeyPolicyDurationError` | 403 | `KEY_POLICY_DURATION` — the key's policy caps the clip length you named; an omitted `duration` and `generate.similar` are brought under the cap (SDK ≥ 3.2.0) | `maxVideoDurationSec` |
 | `GenerationPausedError` | 503 | `GENERATION_PAUSED` — submits are frozen for a short maintenance; nothing charged or queued, retry in a few minutes (SDK ≥ 3.2.0) | `message` |
 | `ApiError` | any | anything else — notably `KEY_POLICY_CHANNEL` (403, the key's `modelChannels` policy does not include the `videoModel` / `imageModel` channel asked; `channel`), `INVALID_FOLDER` (403, upload `targetFolderId` you can't write to), `PRICE_UNAVAILABLE` (503, no cached token quote yet — retry later), `MEMORY_BUSY` (503 with `Retry-After`, about 30 s — the file store is busy; idempotent calls such as downloads are retried automatically, see [Retries](#retries)), and `RANDOM_NOT_SUPPORTED` thrown **client-side** (`httpStatus: 0`) when `random` is passed to `list` instead of using `creations.random()` | — |
+
+## Moderation refusals
+
+A prompt, an upload or a reference the moderation pass refuses throws a `NsfwRejectedError` (403). Nothing is
+charged. The answer carries the reason and the Terms of Use:
+
+| Field | What |
+|---|---|
+| `message` | The reason: one sentence per category, never your prompt, ending with « See the Terms of Use. » |
+| `category` | The prohibited category when the server knows it (`politics`, `graphic_harm`, …); absent on a refusal of NSFW content while NSFW is off |
+| `termsUrl` | The Terms of Use, always absolute: `https://www.2dai.io/terms` |
+| `blockedCreationIds` | `NSFW_REFS_BLOCKED` only: the references that were refused |
+
+```ts
+try {
+  await client.generate.image({ prompt });
+} catch (err) {
+  if (err instanceof NsfwRejectedError) {
+    showNotice(`${err.message} ${err.termsUrl}`); // do not resubmit the same content
+  } else throw err;
+}
+```
+
+`category` and `termsUrl` are getters of `ApiError`, so every class reads them; they are `undefined` when the error
+is not a refusal. A relative `/terms` sent by an older server is resolved on www.2dai.io. The same links, and the
+community networks, are in [`me().links`](API-Reference#core-types).
 
 ## Why a generation failed
 

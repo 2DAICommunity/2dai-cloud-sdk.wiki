@@ -123,6 +123,19 @@ Three can come back from **any** endpoint:
 Per-endpoint codes are listed below. [Error Handling](Errors) maps them to the
 SDK's typed classes.
 
+A **moderation refusal** (`403 NSFW_REJECTED` on a prompt or an upload, `403 NSFW_REFS_BLOCKED` on a reference
+image) is uncharged and always carries the reason and the Terms of Use:
+
+```json
+{ "error": "NSFW_REJECTED", "stage": "intent", "rate": 1, "cap": 0.8, "category": "politics",
+  "message": "Refused: 2DAI does not generate content about politics (real politicians, elections, propaganda). Repeated attempts can lead to a ban. See the Terms of Use.",
+  "termsUrl": "https://www.2dai.io/terms" }
+```
+
+`message` is one sentence per category and never repeats the prompt; `category` is present when the refused content
+is prohibited and its category known; `termsUrl` is absolute on `/v1` (the web app gets the relative `/terms`). Show
+`message` with the link, and do not resubmit the same content.
+
 > JSON responses omit keys whose value is undefined — treat every optional field
 > as "may be absent" rather than "may be null".
 
@@ -172,9 +185,26 @@ No parameters.
   "key": { "keyId": "5zmvg7rj", "label": "E2E Tests",
            "scopes": ["read","generate","manage","publish"],
            "spendLimitUsd": null, "spentUsd": 1.36,
-           "modelChannels": ["default", "next"] }
+           "modelChannels": ["default", "next"] },
+  "links": {
+    "website": "https://www.2dai.io",
+    "terms": "https://www.2dai.io/terms",
+    "privacy": "https://www.2dai.io/privacy",
+    "socials": [
+      { "id": "telegram", "name": "Telegram", "description": "Chat, free /gen bot, support", "url": "https://t.me/Token2dAI" },
+      { "id": "x", "name": "X", "description": "News, launches, drops", "url": "https://x.com/2DAICommunity" },
+      { "id": "instagram", "name": "Instagram", "description": "Art and series", "url": "https://www.instagram.com/2dai.io/" },
+      { "id": "youtube", "name": "YouTube", "description": "Videos and sagas", "url": "https://www.youtube.com/@2DAICommunity" },
+      { "id": "reddit", "name": "Reddit", "description": "r/2DAI", "url": "https://www.reddit.com/r/2DAI/" },
+      { "id": "tiktok", "name": "TikTok", "description": "Short clips", "url": "https://www.tiktok.com/@2daicommunity" }
+    ]
+  }
 }
 ```
+
+`links` holds the public 2DAI links, every URL absolute: the website, the Terms of Use (the link a moderation refusal
+carries), the privacy policy and every community network the site lists, in its order. Show them from here instead of
+hard-coding them.
 
 `spendLimitUsd: null` means uncapped. Your account credit is always the real
 limit. `qualities` carries, per channel, the presets of the engine behind it with
@@ -375,7 +405,8 @@ server resolved (what `auto` chose, and what `costUsd` was priced on), `duration
 | 403 | `KEY_POLICY_CHANNEL` | `channel` — the key's `modelChannels` policy does not include it |
 | 403 | `KEY_POLICY_QUALITY` | `maxQuality`, `kind` (`image` / `video`), `message` — the key's policy caps the preset (video: `high` at most for a bot key and for the Telegram bots) |
 | 403 | `KEY_POLICY_DURATION` | `maxVideoDurationSec` — the key's policy caps the clip length |
-| 403 | `NSFW_REFS_BLOCKED` | `blockedCreationIds` |
+| 403 | `NSFW_REJECTED` | `stage`, `rate`, `cap`, `message` (the reason), `category` (prohibited only), `termsUrl` — the prompt was refused, uncharged; see [Errors](#errors) |
+| 403 | `NSFW_REFS_BLOCKED` | `blockedCreationIds`, `message`, `category`, `termsUrl` — a reference image is rated over the account's cap |
 | 409 | `QUEUE_LIMIT_REACHED` | `maxPending`, `current` |
 | 409 | `IDEMPOTENT_RETRY` | — (your identical retry was de-duplicated) |
 | 413 | `STORAGE_QUOTA_EXCEEDED` | `bytesUsed`, `quotaBytes` |
@@ -603,7 +634,7 @@ Returns the created creation object directly (not wrapped).
 
 Notable errors: `400 NO_FILE`, `400 INVALID_MIME`, `403 UPLOAD_NOT_ALLOWED_FOR_TIER`,
 `403 VIDEOS_NOT_ALLOWED`, `403 AUDIO_NOT_ALLOWED`, `400 AUDIO_TOO_LONG { maxSeconds }`,
-`403 NSFW_REJECTED`, `403 INVALID_FOLDER`,
+`403 NSFW_REJECTED { nsfwRate, message, category?, termsUrl }`, `403 INVALID_FOLDER`,
 `413 FILE_TOO_LARGE`, `413 STORAGE_QUOTA_EXCEEDED`, `409 DUPLICATE_IN_FOLDER`
 (identical bytes already in that folder), `429 UPLOAD_IN_PROGRESS`.
 
