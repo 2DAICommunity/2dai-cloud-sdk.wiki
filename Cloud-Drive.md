@@ -283,10 +283,10 @@ await client.creations.reorder([id3, id1, id2]);   // → { reordered: 3 }
 
 ## Where API creations land (`source`)
 
-Creations made through the SDK / raw REST / MCP are stamped with a `source`
-(`'sdk'`, `'api'`, `'mcp'`; studio creations are `'web'`) and surface in the
-dashboard's **Cloud Drive → Activities → SDK / MCP** collections, on top of
-the usual All / History / Uploads views. The field is on every `Creation`
+Creations made through the SDK / raw REST / MCP / the official Telegram bot are stamped with a `source`
+(`'sdk'`, `'api'`, `'mcp'`, `'bot'`; studio creations are `'web'`; rows imported from the older 2DAI apps carry
+`'legacy'` or `'gen6'`) and surface in the dashboard's **Cloud Drive → Activities → SDK / MCP** collections (the
+SDK one lists `'sdk'` and `'api'`), on top of the usual All / History / Uploads views. The field is on every `Creation`
 row (SDK ≥ 2.0.1):
 
 ```ts

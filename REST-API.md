@@ -5,7 +5,7 @@ anything that speaks JSON. This page is the raw contract; if you're on
 JavaScript or TypeScript, the [SDK](Getting-Started) wraps all of it (polling,
 retries, typed errors) and you can skip this.
 
-- **Base URL** — `https://dapp.2dai.io:444/v1`
+- **Base URL** — `https://api.2dai.io/v1`. The old `https://dapp.2dai.io:444/v1` keeps working.
 - **Auth** — `Authorization: Bearer 2dai_sk_<keyId>_<secret>` on every request.
   Header only; there is no query-param or cookie fallback.
 - **Content type** — `application/json` except `POST /v1/uploads`
@@ -29,20 +29,20 @@ the lightbox shows a matching origin pill. The server derives `source` from your
 |---|---|---|
 | `2dai-cloud-sdk/2.1.0` | `sdk` | SDK collection |
 | `2dai-cloud-sdk/2.1.0 2dai-mcp-server/1.0.0` | `mcp` | MCP collection |
-| anything else, or nothing | `api` | neither — plain API history |
+| `2dai-cloud-sdk/2.1.0 2dai-telegram-bot/1.0.0` | `bot` | Telegram (official bot only) |
+| anything else, or nothing | `api` | SDK collection too (it lists `sdk` + `api`) |
 
 ```bash
-curl -X POST https://dapp.2dai.io:444/v1/generate/image \
+curl -X POST https://api.2dai.io/v1/generate/image \
   -H "Authorization: Bearer $TWODAI_API_KEY" \
   -H "User-Agent: 2dai-cloud-sdk/2.1.0" \
   -H "Content-Type: application/json" \
   -d '{"prompt":"a lighthouse at dusk"}'
 ```
 
-**Omitting it is fine** — nothing is gated on the header. The request succeeds,
-the generation runs, you are charged the same. You simply land as `api` instead
-of `sdk`, which is the honest label for a raw REST caller anyway. Send the SDK
-token only if you genuinely want your traffic grouped with the SDK's.
+**Omitting it is fine.** The request succeeds, the generation runs, you are
+charged the same, and the work shows in the same SDK collection. Only the row's
+`source` differs: `api` instead of `sdk`, the honest label for a raw REST caller.
 
 The token must be a **whole `name/version` word with a full `x.y.z` version**.
 These do NOT match, and fall back to `api`:
@@ -56,8 +56,9 @@ my-app (uses 2dai-cloud-sdk)
 
 Matching used to be a loose substring search, which mislabelled anything merely
 *mentioning* the name; it is strict as of the 2026-07-29 API build. This is
-attribution, never authorisation — no scope, quota or price depends on it, and
-forging a token only mislabels your own work in your own drive.
+attribution, never authorisation. No scope or price depends on it; the official
+Telegram-bot token alone caps video quality at `high`. Forging a token gains
+nothing: it mislabels your own work in your own drive.
 
 ---
 
@@ -69,21 +70,24 @@ row carries `creationId`, `outputCdnId` and `downloadUrl`.
 
 ```bash
 # 1 · submit
-curl -X POST https://dapp.2dai.io:444/v1/generate/image \
+curl -X POST https://api.2dai.io/v1/generate/image \
   -H "Authorization: Bearer $TWODAI_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"prompt":"a lighthouse at dusk","width":1456,"height":816}'
-# → {"queueId":"a1b2…","status":"pending","costUsd":0.07}
+# → {"queueId":"a1b2…","status":"pending","quality":"max","costUsd":0.17}
 
 # 2 · poll until completed
-curl "https://dapp.2dai.io:444/v1/queue/a1b2…" \
+curl "https://api.2dai.io/v1/queue/a1b2…" \
   -H "Authorization: Bearer $TWODAI_API_KEY"
 # → {"queueId":"a1b2…","status":"completed","creationId":"…","downloadUrl":"/cdn/file/…"}
 
 # 3 · fetch the bytes (same bearer)
-curl -L "https://dapp.2dai.io:444/cdn/file/<outputCdnId>" \
+curl -L "https://api.2dai.io/cdn/file/<outputCdnId>" \
   -H "Authorization: Bearer $TWODAI_API_KEY" -o out.jpg
 ```
+
+`downloadUrl` is relative and lives outside `/v1`: GET `https://api.2dai.io` + `downloadUrl`
+(`https://api.2dai.io/cdn/file/…`), with the same bearer.
 
 Poll every 2 s or so. Terminal statuses: `completed`, `failed`, `cancelled`,
 `timeout`, `expired`, `dismissed`. Non-terminal: `pendingCharge`, `pending`,
@@ -112,13 +116,16 @@ Every error is JSON with an `error` code, sometimes plus context fields:
 { "error": "KEY_SPEND_LIMIT_REACHED", "costUsd": 0.07, "spentUsd": 5, "spendLimitUsd": 5 }
 ```
 
-Three can come back from **any** endpoint:
+These can come back from **any** endpoint:
 
 | HTTP | Code | Meaning |
 |---|---|---|
 | 401 | `INVALID_API_KEY` | Bad, malformed or revoked key |
-| 401 | `ACCOUNT_UNAVAILABLE` | Account can't use the app (banned, terms pending…) |
-| 403 | `MISSING_SCOPE` | Key lacks the scope; body carries `requiredScope` + `scopes` |
+| 401 | `ACCOUNT_UNAVAILABLE` | The account is banned, deleted, its email not validated, or the Terms of Use never accepted |
+| 403 | `MISSING_SCOPE` | Key lacks the scope; body carries `requiredScope` + `scopes` (and `requiredScopes`, every scope the route needs, on the chats and Studio routes) |
+| 403 | `KEY_POLICY_FORBIDDEN` | A bot, community or partner key (a key with a policy) on `/v1/chats*`, `/v1/studio*` or a `finance` route |
+| 503 | `AUTH_UNAVAILABLE` | The key could not be checked right now (`Retry-After: 5`); keep the key and retry |
+| 429 | *(empty body)* | Your IP is throttled (repeated auth failures and 404s, see [Limits](#limits-worth-knowing)); wait and retry |
 
 Per-endpoint codes are listed below. [Error Handling](Errors) maps them to the
 SDK's typed classes.
@@ -206,6 +213,10 @@ No parameters.
 carries), the privacy policy and every community network the site lists, in its order. Show them from here instead of
 hard-coding them.
 
+A key with the `studio` scope and no key policy also gets `studio`: `{ available, gate, workflows, trashedWorkflows,
+maxWorkflows, maxToolsPerWorkflow, canUseTasks, tasks, activeTasks, maxTasks, liveRuns }` (counts `null` when the
+server could not read them). See [Studio](Studio).
+
 `spendLimitUsd: null` means uncapped. Your account credit is always the real
 limit. `qualities` carries, per channel, the presets of the engine behind it with
 the tier lock resolved (`allowed`) and the platform recommendation (`recommended`:
@@ -260,8 +271,9 @@ Presets and video lengths open by tier; `GET /v1/me` resolves them for the accou
 | Supporter | + `ultimate` | `fast`, `normal`, `high` | + 12 s |
 | Founder | every preset | + `max`, `ultra`, `ultimate` | + 15, 17, 20 s |
 
-The reference tools (character-ref, smart-edit, style-transfer, artist painter) follow the image column. The audio
-reference (an uploaded MP3) opens with video, at Explorer.
+The reference tools (character-ref, smart-edit, style-transfer, artist painter) follow the image column;
+style-transfer and Artist Painter open at Explorer (`403 TOOL_NOT_ALLOWED_FOR_TIER` below). The audio reference (an
+uploaded MP3) opens with video, at Explorer.
 
 ### `POST /v1/generate/image` — scope `generate`
 
@@ -271,6 +283,7 @@ reference (an uploaded MP3) opens with video, at Explorer.
 | `imageModel` | | string | `default` | leave it out. `next` is kept for the next engine (see [above](#engines-channels-and-tiers)) |
 | `style` | | string | `auto` | `auto` lets the server pick; `raw` disables styling |
 | `quality` | | string | `auto` | `fast`, `normal`, `high`, `max`, `ultra`, `ultimate` — every preset above `normal` is tier-gated (see the tier table) — `auto` picks by tier: Guest `normal`, Explorer `high`, Holder and up a weighted draw over `max` / `ultra` / `ultimate` (3 / 2 / 1) limited to what your tier allows. Recommended: `max`; `ultimate` for the highest resolution. Priced on render time |
+| `aspectRatio` | | string | — | `auto` (the server picks the ratio from the prompt) or a preset: `1:1`, `3:2`, `4:3`, `16:9`, `21:9`, `2:3`, `3:4`, `9:16`, `9:19.5`. Explicit `width` / `height` win |
 | `width` / `height` | | number | 1024 | clamped 1–8192 |
 | `negativePrompt` | | string | — | ≤ `promptMaxChars` of the account; optional — applied at every preset |
 | `enhanced` | | boolean | `false` | rewrite the prompt with TIXI (the 2DAI prompt agent) before generating; ~2 s, no extra credit. Your text stays in `prompt`, the rewrite lands in `finalPrompt` |
@@ -317,6 +330,36 @@ Endpoint-specific errors: `400 INVALID_TOOL`, `400 REFS_REQUIRED`,
 `400 TOO_MANY_REFS` (with `max` / `got`), `403 TOOL_NOT_ALLOWED_FOR_TIER`,
 `400 INVALID_EXTRACTION_DIRECTIVE`.
 
+### `GET /v1/artistic-styles` — scope `read`
+
+The curated artistic styles Artist Painter paints in (the SDK's `artisticStyles.list()`):
+
+```json
+{ "artisticStyles": [ { "id": "…", "title": "…", "blurb": "…",
+                        "thumbnailCreationId": "…", "thumbnailCdnId": "…", "thumbnailCdnExt": "jpg" } ] }
+```
+
+Pass an `id` as `artisticStyleId` below; fetch a vignette with `GET /cdn/file/<thumbnailCdnId>`.
+
+### `POST /v1/generate/artistic-style` — scope `generate`
+
+Artist Painter: paint your subject as a new work in a curated artistic style.
+
+| Field | Req | Type | Default | Notes |
+|---|---|---|---|---|
+| `prompt` | | string | — | the subject; a `prompt` or at least one `refCreationIds` entry is required |
+| `artisticStyleId` | | string | `auto` | an `id` from `GET /v1/artistic-styles`, or `auto` to let the server pick the best match for the prompt |
+| `refCreationIds` | | string[] | — | up to 6 subject images |
+| `quality` | | string | `auto` | as on `generate/image` (the image presets of the tier table) |
+| `width` / `height` | | number | 1024 | the output size, clamped 1–8192 |
+| `aspectRatio` | | string | — | `auto` or a preset (1:1 · 3:2 · 4:3 · 16:9 · 21:9 · 2:3 · 3:4 · 9:16 · 9:19.5) that sets `width` / `height` when you send neither; explicit `width` / `height` win; an unknown preset is `400 INVALID_ASPECT_RATIO` |
+| `allowNSFW`, `clientToken` | | | | as above |
+
+Billed like style-transfer (one extra LLM pass, then the render); works are unsigned unless the prompt asks for a
+signature. Endpoint-specific errors: `400 ARTIST_PAINTER_NEEDS_PROMPT_OR_REF` (no prompt and no ref),
+`400 ARTISTIC_STYLE_REQUIRED` (an `artisticStyleId` that is neither `auto` nor a style id), `400 TOO_MANY_REFS`
+(with `max` / `got`), `403 TOOL_NOT_ALLOWED_FOR_TIER` (`tool: "artist-painter"`; the tool opens at Explorer).
+
 ### `POST /v1/generate/wallpaper` — scope `generate`
 
 Wallpaper-resize: expand a stored creation into a wallpaper dimension.
@@ -324,14 +367,20 @@ Wallpaper-resize: expand a stored creation into a wallpaper dimension.
 | Field | Req | Type | Notes |
 |---|---|---|---|
 | `inputCreationId` | ✅ | string | the creation to expand/resize |
-| `dimension` | ✅ | string | `standard` \| `photo` \| `widescreen` \| `ultrawide` — drives the price; unknown values are rejected (fail-closed) |
+| `dimension` | ✅ | string | `standard` \| `photo` \| `widescreen` \| `ultrawide` (landscape, each with its own price); also accepted, at the `standard` price: `square`, `portraitphoto`, `portraitstandard`, `portraitwidescreen`, `phonefullscreen`. Any other id: `400 INVALID_DIMENSION`, uncharged |
 | `refCreationIds` | | string[] | up to 3 extra soft-conditioning refs |
 | `prompt` | | string | optional guidance for the expansion |
 | `allowNSFW`, `clientToken` | | | as above |
 
 Quality is forced to **Ultra** server-side (there is no quality field), same
 as the studio's tool. Endpoint-specific errors: `400 INPUT_CREATION_REQUIRED`,
-`400 MISSING_DIMENSION`, `400 TOO_MANY_REFS`.
+`400 MISSING_DIMENSION`, `400 INVALID_DIMENSION` (`message`, and `allowed`: the accepted ids), `400 TOO_MANY_REFS`.
+
+```json
+{ "error": "INVALID_DIMENSION",
+  "message": "Unknown wallpaper dimension \"4k\". Allowed: square, photo, standard, widescreen, ultrawide, portraitphoto, portraitstandard, portraitwidescreen, phonefullscreen.",
+  "allowed": ["square", "photo", "standard", "widescreen", "ultrawide", "portraitphoto", "portraitstandard", "portraitwidescreen", "phonefullscreen"] }
+```
 
 ### `POST /v1/generate/video` — scope `generate`
 
@@ -518,7 +567,8 @@ rows are in newest-first date order (the default `sort`, no relevance-ranked
 search) — feed it back as `beforeDate`; for any other ordering, page with
 `page`. `prompt`, `nsfwRate` and `folderId` are owner-only; `likes` is the
 total count and `isLiked` is whether *your* account liked the row. `source`
-is `web` (studio), `sdk`, `mcp` or `api`.
+is `web` (studio), `sdk`, `mcp`, `api` or `bot` (the official Telegram bot); rows imported from the older 2DAI
+apps carry `legacy` or `gen6`.
 
 ### `GET /v1/feed` — scope `read`
 
@@ -618,17 +668,25 @@ text fields:
 | `erasedFromCreationId` | record the upload as an **erase** edit — mutually exclusive with `croppedFromCreationId` |
 
 ```bash
-curl -X POST https://dapp.2dai.io:444/v1/uploads \
+curl -X POST https://api.2dai.io/v1/uploads \
   -H "Authorization: Bearer $TWODAI_API_KEY" \
   -F "file=@./ref.jpg" \
   -F "targetFolderId=$FOLDER_ID"
 ```
 
-Accepted types: JPEG, PNG, WebP, GIF, MP4 (video uploads are tier-gated), and
-MP3 — the audio reference of a clip: 5 minutes max, from Explorer (like video),
-no vision caption (the file name and length label it); the row comes back
-with `mediaKind: "audio"` and `duration` in seconds. Per-account size cap
-applies (10 MB on the base tier).
+Uploads open at **Explorer** (`403 UPLOAD_NOT_ALLOWED_FOR_TIER` below). Accepted types: JPEG, PNG, WebP, GIF, MP4 /
+M4V (from Holder, `403 VIDEOS_NOT_ALLOWED` below), and MP3 — the audio reference of a clip: 5 minutes max, from
+Explorer (like video), no vision caption (the file name and length label it); the row comes back with
+`mediaKind: "audio"` and `duration` in seconds.
+
+The file size cap follows the tier (`413 FILE_TOO_LARGE` above it, with `maxBytes`):
+
+| Tier | Max file size |
+|---|---|
+| Explorer | 10 MB |
+| Holder | 25 MB |
+| Believer / Supporter | 50 MB |
+| Founder | 100 MB |
 
 Returns the created creation object directly (not wrapped).
 
@@ -724,7 +782,8 @@ served from a server-side cache; their `cache` block
 ```json
 {
   "storage": { "usedBytes": 0, "quotaBytes": 0, "imageBytes": 0,
-               "videoBytes": 0, "uploadBytes": 0, "trashBytes": 0 },
+               "videoBytes": 0, "uploadBytes": 0, "conversationBytes": 0,
+               "trashBytes": 0 },
   "counters": { "totalCreations": 0, "weekCreations": 0, "weekDelta": 0,
                 "privateFolders": 0, "sharedFolders": 0,
                 "favoriteFolders": 0, "trashCreations": 0 },
@@ -734,6 +793,8 @@ served from a server-side cache; their `cache` block
   "cache": { "computedAt": "…", "ageSeconds": 12, "stale": false }
 }
 ```
+
+`conversationBytes` is the size of your TIXI conversations, counted in `usedBytes`.
 
 ### `GET /v1/stats/generations?days=30|90`
 
@@ -802,7 +863,24 @@ mint defaults); the two catalogue reads only need `read`.
 
 `amount` is a magnitude — the direction comes from `type`. `secondaryUsd` is
 set on swap rows only. A key without the scope gets
-`403 { "error": "MISSING_SCOPE", "requiredScope": "finance", "scopes": [ … ] }`.
+`403 { "error": "MISSING_SCOPE", "requiredScope": "finance", "scopes": [ … ] }`. A bot, community or partner key
+(a key with a policy) gets `403 KEY_POLICY_FORBIDDEN` on these 7 routes, even with `finance`.
+
+---
+
+## TIXI chats and Studio
+
+Two opt-in scope areas, `chats` and `studio`, each used with a verb. The routes, query parameters, shapes and error
+codes are on their own pages:
+
+- **[TIXI chats](TIXI-Chats#rest)** — `GET /v1/chats`, `GET /v1/chats/:chatId`, `PATCH` / `move` / `trash` /
+  `restore` / `DELETE`, `/v1/chats/trash/restore|purge|empty`, `/v1/chats/folders*`. Read and organise only.
+- **[Studio](Studio#rest)** — `/v1/studio/workflows*` (list, summary, organise, quote, run), `/v1/studio/runs*`
+  (get, list, cancel, resume), `/v1/studio/tasks*`, `/v1/studio/folders*`. Never edits a workflow graph.
+
+Conventions on these routes: `chatFolderId` / `workflowFolderId` name the chat and Studio folders (`folderId` stays
+a Cloud collection), `"none"` (or `null` in a body) means no folder, every date is ISO-8601, and the Terms of Use
+never block a key.
 
 ---
 
@@ -814,17 +892,18 @@ Send the same bearer; the response is the raw bytes (not JSON), with
 `content-type`, `content-length` and `etag` passed through.
 
 ```bash
-curl -L "https://dapp.2dai.io:444/cdn/file/<outputCdnId>" \
+curl -L "https://api.2dai.io/cdn/file/<outputCdnId>" \
   -H "Authorization: Bearer $TWODAI_API_KEY" -o out.jpg
 ```
 
 You can append an extension (`/cdn/file/<id>.jpg`) and pass CDN transform
 params: `?s=<px>` scales the longest edge keeping the aspect ratio (what you
 want for previews), `?w=<px>` / `?h=<px>` target one axis and may crop. `?s`
-takes precedence over `?w` / `?h` when both are sent.
+takes precedence over `?w` / `?h` when both are sent. `?watermark=1` overlays the 2DAI watermark,
+bottom right (images and every frame of a video; an audio file is served as is).
 
 ```bash
-curl -L "https://dapp.2dai.io:444/cdn/file/<id>?s=512" \
+curl -L "https://api.2dai.io/cdn/file/<id>?s=512" \
   -H "Authorization: Bearer $TWODAI_API_KEY" -o preview.jpg
 ```
 

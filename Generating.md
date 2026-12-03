@@ -121,8 +121,8 @@ Every output is rated by the platform's classifier and the creation carries the 
 | 0.8 / 0.99 | Near-nude / Adult | **kept and charged as usual**, but masked in the owner's drive until they reveal it, excluded from public feeds and folder previews, and refused by `creations.publish` (`NSFW_NOT_PUBLISHABLE`) |
 | 1 | Prohibited | discarded before it is stored — the generation fails with `NSFW_MAX_EXCEEDED` and nothing is charged |
 
-A flagged result is **not an error**: the job completes, `creations.get` returns the row, and
-`viewUrl` opens it in the owner's drive for review. Show that to your user instead of retrying.
+A flagged result is **not an error**: the job completes and `creations.get` returns the row. Show the creation to
+your user (`creations.get(id)`, or the 2DAI cloud drive) rather than retrying.
 The rating follows the request as much as the picture: a prompt the platform judges explicit makes
 the result explicit even when the render looks tame. A generation that ends in `NSFW_MAX_EXCEEDED`
 is the only case where a reworded prompt is the way forward.
@@ -199,9 +199,11 @@ const wall = await client.generate.wallpaper({
 });
 ```
 
-An unknown `dimension` is rejected (fail-closed) rather than priced at a
-default. Wallpaper outputs are the one generated kind `generate.similar`
-can't re-run — their pricing dimension isn't stored on the creation.
+The four landscape ids above each have their own price. The server also accepts `'square'`, `'portraitphoto'`,
+`'portraitstandard'`, `'portraitwidescreen'` and `'phonefullscreen'`, billed at the `'standard'` price. Any other id
+is refused before any charge with a 400 `INVALID_DIMENSION` (a `ValidationError`): `message` names the id, and
+`allowed` (in `err.details`) lists the accepted ones. Wallpaper outputs are the one generated kind
+`generate.similar` can't re-run — their pricing dimension isn't stored on the creation.
 
 ## Artist Painter
 
@@ -347,7 +349,7 @@ on) and `errorMessage` (to show) — see [Errors → Why a generation failed](Er
 ### Queue lifecycle
 
 A generation moves through: `pending` (or `pendingCharge` for a fraction of a
-second while the charge lands) → `processing`/`inProgress` → one terminal
+second while the charge lands) → `processing` → one terminal
 state: `completed` (→ `creationId` + `downloadUrl`), `failed`, `cancelled`,
 `dismissed`, `timeout`, or `expired`. `costUsd` appears on the ticket as soon as a
 non-zero charge was applied at submit. Aborting a client-side wait does NOT

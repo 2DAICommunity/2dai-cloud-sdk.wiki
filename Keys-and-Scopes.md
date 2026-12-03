@@ -11,11 +11,16 @@ to **20 active keys**.
 
 | Scope | Unlocks |
 |---|---|
-| `read` | `me()`, `creations.list/random/feed/get`, `queue.get/waitFor`, `folders.list`, `folders.groups.list`, `uploads.checkDuplicate`, `stats.*`, `finance.tokenPrice/tiers`, all `cdn.*` downloads |
-| `generate` | `generate.*` (image / refs / wallpaper / video / similar), `uploads.image` / `uploads.audio`, `queue.cancel`, `creations.explainNsfw/scoreFaceRef/scoreCharacterRef` (their first, uncached call burns an LLM pass) |
+| `read` | `me()`, `creations.list/random/feed/get`, `queue.get/waitFor`, `folders.list`, `folders.groups.list`, `artisticStyles.list`, `uploads.checkDuplicate`, `stats.*`, `finance.tokenPrice/tiers`, all `cdn.*` downloads |
+| `generate` | `generate.*` (image / refs / artistic style / wallpaper / video / similar), `uploads.image` / `uploads.audio`, `queue.cancel`, `creations.explainNsfw/scoreFaceRef/scoreCharacterRef` (their first, uncached call burns an LLM pass) |
 | `manage` | `creations.move/trash/restore/delete/clone/like/flagNsfw/reorder/batch`, `folders.create/update/delete`, `folders.groups.create/rename/remove` |
 | `publish` | `creations.publish/unpublish` |
 | `finance` | `finance.wallet/tier/lock/transactions/balanceHistory/creditHistory/creditSources` — read-only wallet data, **off by default** (see below) |
+| `chats` + `read` | `chats.list/get`, `chats.folders.list` — your TIXI conversations, **off by default** ([TIXI chats](TIXI-Chats)) |
+| `chats` + `manage` | `chats.update/move/trash/restore/delete/restoreMany/purge/emptyTrash`, `chats.folders.create/update/reorder/delete` |
+| `studio` + `read` | `studio.workflows.list/get`, `studio.runs.quote/get/list/waitFor`, `studio.tasks.list/get`, `studio.folders.list` — **off by default** ([Studio](Studio)) |
+| `studio` + `manage` | `studio.workflows.update/move/trash/restore/delete/batch/emptyTrash`, `studio.folders.create/update/reorder/delete`, `studio.tasks.delete`, `studio.tasks.update` with only `title` / `enabled: false` |
+| `studio` + `generate` | `studio.runs.run/cancel/resume`, `studio.tasks.create`, `studio.tasks.update` with `enabled: true`, `trigger`, `inputBoxId`, `inputs` or `dailySpendCapUsd` (they spend) |
 
 Calling a method your key doesn't cover throws a **`ScopeError`**
 (HTTP 403, `MISSING_SCOPE`) carrying `requiredScope` and the key's actual
@@ -24,6 +29,20 @@ Calling a method your key doesn't cover throws a **`ScopeError`**
 ```
 403 { error: 'MISSING_SCOPE', requiredScope: 'generate', scopes: ['read'] }
 ```
+
+Routes that need two scopes (`chats` + `read`, `studio` + `generate`, …) also send `requiredScopes`, every scope the
+route needs (`err.requiredScopes`); `requiredScope` is the first one the key lacks.
+
+## Opt-in areas: `finance`, `chats`, `studio`
+
+These three scopes are **never** in a key's defaults and never added to an existing key: tick them when you mint the
+key. `chats` and `studio` work with a verb — a key with `chats` but without `read` cannot read a chat.
+
+**Bot, community and partner keys** (keys with a policy) are refused on all three areas, even when they carry the
+scope: 403 `KEY_POLICY_FORBIDDEN` (`KeyPolicyForbiddenError`). That covers every `/v1/chats*` and `/v1/studio*`
+route and the 7 `finance` routes (`/v1/wallet`, `/v1/account/tier`, `/v1/wallet/lock`, `/v1/wallet/transactions`,
+`/v1/wallet/balance-history`, `/v1/wallet/credit-history`, `/v1/wallet/credit/sources`). `/v1/me`, `/v1/tiers` and
+`/v1/token/price` are unchanged.
 
 ## The `finance` scope
 
@@ -81,8 +100,8 @@ const remaining = k.spendLimitUsd === null
 
 - One key per integration (laptop agent, CI, server) — so revoking one doesn't
   break the others, and the dashboard **Usage** tab attributes spend per key.
-- Keys are create/revoke only: to rotate, create a new key, switch your
-  integration, then revoke the old one.
+- A key's secret and scopes are fixed at creation (only its label and spend cap can change): to rotate, or to
+  change scopes, create a new key, switch your integration, then revoke the old one.
 - Revocation is instant — in-flight clients get HTTP 401
   `INVALID_API_KEY` (**`AuthError`**) on their very next call, including
   read-only ones like `me()`.

@@ -6,7 +6,8 @@
 npm install 2dai-cloud-sdk
 ```
 
-Node 18+ (global `fetch`) or a modern browser. No other dependencies.
+Node 18+ (global `fetch`), server side: call the SDK from your backend, never from a browser (see
+[Troubleshooting](Troubleshooting#server-side-not-the-browser)). No other dependencies.
 
 ## 2. Get an API key
 
@@ -81,7 +82,7 @@ await client.download(gen, { savePath: './lighthouse' }); // → ./lighthouse.jp
 ```ts
 new Client({
   apiKey: '2dai_sk_…',   // required
-  baseUrl,               // default 'https://dapp.2dai.io:444'
+  baseUrl,               // default 'https://api.2dai.io' (the old 'https://dapp.2dai.io:444' keeps working)
   timeoutMs,             // per-request network timeout, default 60000
   maxRetries,            // idempotent GET retries on 429/5xx, default 2
   fetch,                 // inject a custom fetch (tests / proxies)
@@ -102,6 +103,6 @@ build suffix is allowed) — the SDK substitutes `0.0.0` for anything malformed
 rather than dropping it, because the token has to match `name/x.y.z` for the
 server to recognise the integration at all.
 
-Generation submits are **never** auto-retried (they may charge). The SDK attaches
-an idempotency token so that if *you* retry an identical call within a few
-seconds, the server de-duplicates it.
+Generation submits are **never** auto-retried (they may charge). The SDK sends no token: the server de-duplicates
+an identical submit within ~5 s by itself (409 `IDEMPOTENT_RETRY`); pass your own hex `clientToken` to set the
+window.

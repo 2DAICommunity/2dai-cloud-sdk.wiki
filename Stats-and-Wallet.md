@@ -17,7 +17,8 @@ Storage, counters, streak, smart-collection counts and per-tool recents:
 ```ts
 const o = await client.stats.overview();
 
-o.storage;        // { usedBytes, quotaBytes, imageBytes, videoBytes, uploadBytes, trashBytes }
+o.storage;        // { usedBytes, quotaBytes, imageBytes, videoBytes, uploadBytes, conversationBytes?, trashBytes }
+                  //   conversationBytes: your TIXI conversations, counted in usedBytes
 o.counters;       // { totalCreations, weekCreations, weekDelta, privateFolders,
                   //   sharedFolders, favoriteFolders, trashCreations }
 o.streak.days;    // consecutive days with at least one creation

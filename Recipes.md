@@ -5,6 +5,8 @@ End-to-end patterns that combine several calls.
 ## Generate a batch, organised into a folder
 
 ```ts
+import { mkdir } from 'node:fs/promises';
+
 const folder = await client.folders.create({ title: 'Mascots' });
 
 const prompts = ['a red fox mascot', 'a blue owl mascot', 'a green frog mascot'];
@@ -12,6 +14,7 @@ const results = await Promise.all(
   prompts.map((prompt) => client.generate.image({ prompt, aspectRatio: '1:1' })),
 );
 
+await mkdir('./mascots', { recursive: true });
 for (const gen of results) {
   await client.creations.move(gen, folder.folderId);
   await client.download(gen, { savePath: `./mascots/${gen.creationId}` });
@@ -56,9 +59,12 @@ const done = finished.filter((s) => s.status === 'completed');
 ## Upload a reference, then a face-consistent series
 
 ```ts
+import { mkdir } from 'node:fs/promises';
+
 const ref = await client.uploads.image({ path: './hero.jpg' });
 
 const scenes = ['on a beach', 'in a snowy forest', 'on a city rooftop'];
+await mkdir('./series', { recursive: true });
 for (const scene of scenes) {
   const gen = await client.generate.imageWithRefs({
     tool: 'character-ref',
@@ -72,7 +78,10 @@ for (const scene of scenes) {
 ## Publish your best, mirror to a local gallery
 
 ```ts
+import { mkdir } from 'node:fs/promises';
+
 const page = await client.creations.list({ likeFilter: 'liked', limit: 100 });   // the ones you liked
+await mkdir('./gallery', { recursive: true });
 for (const c of page.creations) {
   if (!c.isUploaded) await client.creations.publish(c);        // publish generated work
   await client.cdn.download(c, { savePath: `./gallery/${c.creationId}` });
@@ -161,7 +170,7 @@ afterAll(async () => {
     try {
       const st = await client.queue.waitFor(q, { timeoutMs: 120_000 });
       if (st.creationId) made.push(st.creationId);
-    } catch { /* failed → refunded, nothing landed */ }
+    } catch { /* timeout: the job may still finish; failures resolve with `status` */ }
   }
   for (const id of made.reverse()) {
     try { await client.creations.trash(id); await client.creations.delete(id); }

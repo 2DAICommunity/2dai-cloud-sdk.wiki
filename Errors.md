@@ -45,13 +45,21 @@ try {
 | `NotFoundError` | 404 | `CREATION_NOT_FOUND`, `QUEUE_ITEM_NOT_FOUND`, `NOT_FOUND`, `KEY_NOT_FOUND`, any code-less 404 | — |
 | `RateLimitError` | 429 | (HTTP 429) | — |
 | `DurationError` | 400 | `INVALID_DURATION` — the clip length is not one the channel renders (the retired 6 / 7 s included); a `ValidationError` (SDK ≥ 3.2.0) | `allowed` (the lengths of the channel, exact seconds), `channel`, `engine` (SDK ≥ 3.4.0) |
-| `ValidationError` | 400/409/410/422 | other 4xx — `VIDEO_MODEL_UNAVAILABLE` / `IMAGE_MODEL_UNAVAILABLE` (the `next` channel is closed; the server's `message` says what to send instead), `INVALID_PROMPT` (empty prompt), `PROMPT_TOO_LONG` (over the account's `promptMaxChars`; carries `max`/`got`/`tier`/`next`), `NO_FILE`, `INVALID_MEDIA` (an upload the platform cannot read), `PROTECTED_MEDIA` (a DRM-protected upload — iTunes / FairPlay, CENC), `TOO_MANY_REFS` (a tool's strict ref cap; carries `max`/`got`), the listing rejections `CONFLICTING_FILTERS` (two modes in one call), `RANDOM_NOT_SUPPORTED` (random on the trash, or with `mediaKind: 'audio'`), `INVALID_LIKE_FILTER` / `INVALID_MEDIA_KIND` (an unknown `likeFilter` / `mediaKind`; `allowed` lists the values), `NOT_FLAGGED` (`explainNsfw` on a clean row), `SCORE_PARSE_FAILED` (422, ref scoring), `NOT_PENDING` (409, `queue.cancel` after a worker picked the job up — current status in `details.status`), the similar-rejections `REGEN_UNSUPPORTED_TOOL` (raw upload / wallpaper-resize), `REGEN_MISSING_SOURCE`/`REGEN_MISSING_PROMPT` and `REGEN_REFS_UNAVAILABLE` (422, every identity reference of the row is unusable), the clone rejections `CLONE_UNSUPPORTED_MEDIA` (video/gif) and `CREATION_HAS_NO_MEDIA`, and the drive 409s: `NOT_IN_TRASH` (delete before trash), `CREATION_IN_TRASH` (publish while trashed), `UPLOADED_NOT_PUBLISHABLE`, `DUPLICATE_IN_FOLDER` (same pixels, same folder), `FOLDER_LIMIT_REACHED` / `GROUP_LIMIT_REACHED` (caps: 500 folders, 100 groups) | — |
+| `ValidationError` | 400/409/410/422 | other 4xx — `VIDEO_MODEL_UNAVAILABLE` / `IMAGE_MODEL_UNAVAILABLE` (the `next` channel is closed; the server's `message` says what to send instead), `INVALID_PROMPT` (empty prompt), `PROMPT_TOO_LONG` (over the account's `promptMaxChars`; carries `max`/`got`/`tier`/`next`), `NO_FILE`, `INVALID_MEDIA` (an upload the platform cannot read), `PROTECTED_MEDIA` (a DRM-protected upload — iTunes / FairPlay, CENC), `TOO_MANY_REFS` (a tool's strict ref cap; carries `max`/`got`), `INVALID_DIMENSION` (an unknown wallpaper `dimension`; `allowed` lists the accepted ids), the listing rejections `CONFLICTING_FILTERS` (two modes in one call), `RANDOM_NOT_SUPPORTED` (random on the trash, or with `mediaKind: 'audio'`), `INVALID_LIKE_FILTER` / `INVALID_MEDIA_KIND` (an unknown `likeFilter` / `mediaKind`; `allowed` lists the values), `NOT_FLAGGED` (`explainNsfw` on a clean row), `SCORE_PARSE_FAILED` (422, ref scoring), `NOT_PENDING` (409, `queue.cancel` after a worker picked the job up — current status in `details.status`), the similar-rejections `REGEN_UNSUPPORTED_TOOL` (raw upload / wallpaper-resize), `REGEN_MISSING_SOURCE`/`REGEN_MISSING_PROMPT` and `REGEN_REFS_UNAVAILABLE` (422, every identity reference of the row is unusable), the clone rejections `CLONE_UNSUPPORTED_MEDIA` (video/gif) and `CREATION_HAS_NO_MEDIA`, and the drive 409s: `NOT_IN_TRASH` (delete before trash), `CREATION_IN_TRASH` (publish while trashed), `UPLOADED_NOT_PUBLISHABLE`, `DUPLICATE_IN_FOLDER` (same pixels, same folder), `FOLDER_LIMIT_REACHED` / `GROUP_LIMIT_REACHED` (caps: 500 folders, 100 groups) | — |
 | `GenerationFailedError` | — | any non-`completed` terminal (`failed`/`cancelled`/`dismissed`/`timeout`/`expired`) | `status`, `queueId`, `errorCode`, `errorMessage` (SDK ≥ 2.5.6 — see [below](#why-a-generation-failed)) |
-| `TimeoutError` | — | client-side wait deadline | `details.queueId` (no typed getter) |
+| `TimeoutError` | — | client-side wait deadline | `details.queueId`; `runId` from `studio.runs.waitFor` (SDK ≥ 3.6.0) |
 | `KeyPolicyQualityError` | 403 | `KEY_POLICY_QUALITY` — the key's policy caps the preset; on video, a bot key and the Telegram bots stop at `high` (SDK ≥ 3.2.0) | `maxQuality`, `details.kind` (`'image'` / `'video'`); `message` says what to send instead |
 | `KeyPolicyDurationError` | 403 | `KEY_POLICY_DURATION` — the key's policy caps the clip length you named; an omitted `duration` and `generate.similar` are brought under the cap (SDK ≥ 3.2.0) | `maxVideoDurationSec` |
 | `GenerationPausedError` | 503 | `GENERATION_PAUSED` — submits are frozen for a short maintenance; nothing charged or queued, retry in a few minutes (SDK ≥ 3.2.0) | `message` |
-| `ApiError` | any | anything else — notably `KEY_POLICY_CHANNEL` (403, the key's `modelChannels` policy does not include the `videoModel` / `imageModel` channel asked; `channel`), `INVALID_FOLDER` (403, upload `targetFolderId` you can't write to), `PRICE_UNAVAILABLE` (503, no cached token quote yet — retry later), `MEMORY_BUSY` (503 with `Retry-After`, about 30 s — the file store is busy; idempotent calls such as downloads are retried automatically, see [Retries](#retries)), and `RANDOM_NOT_SUPPORTED` thrown **client-side** (`httpStatus: 0`) when `random` is passed to `list` instead of using `creations.random()` | — |
+| `KeyPolicyForbiddenError` | 403 | `KEY_POLICY_FORBIDDEN` — a bot, community or partner key (a key with a policy) on TIXI chats, Studio or a `finance` route (SDK ≥ 3.6.0) | `message` |
+| `RunInProgressError` | 409 | `RUN_IN_PROGRESS` — the workflow already has a live run; nothing charged (SDK ≥ 3.6.0) | `runId` |
+| `CostAboveMaxError` | 409 | `COST_ABOVE_MAX` — the run's quote ceiling is above `maxCostUsd`; nothing charged (SDK ≥ 3.6.0) | `costUsd`, `maxCostUsd` |
+| `FolderGoneError` | 409 | `FOLDER_GONE` — a Studio box files into a deleted collection, or a task watches one; fixed in the Studio editor (SDK ≥ 3.6.0) | `boxId`, `boxIds` |
+| `TurnInProgressError` | 409 | `TURN_IN_PROGRESS` — TIXI is writing a reply in that chat (trash / delete refused) (SDK ≥ 3.6.0) | `message` |
+| `StudioPausedError` | 503 | `STUDIO_PAUSED` — Studio is switched off for a while; nothing charged (SDK ≥ 3.6.0) | `reason` |
+| `GraphEditNotAllowedError` | 400 | `GRAPH_EDIT_NOT_ALLOWED` — a workflow PATCH tried to change the graph; nothing written. A `ValidationError` (SDK ≥ 3.6.0) | — |
+| `UnsupportedFieldError` | 400 | `UNSUPPORTED_FIELD` — a chat PATCH with `mode`, `nsfw`, `autoLaunch` or `pinned`; nothing written. A `ValidationError` (SDK ≥ 3.6.0) | `fields` |
+| `ApiError` | any | anything else — notably `KEY_POLICY_CHANNEL` (403, the key's `modelChannels` policy does not include the `videoModel` / `imageModel` channel asked; `channel`), `INVALID_FOLDER` (403, upload `targetFolderId` you can't write to), `PRICE_UNAVAILABLE` (503, no cached token quote yet — retry later), `AUTH_UNAVAILABLE` (503 with `Retry-After: 5`, the key could not be checked right now — keep it and retry; idempotent calls retry by themselves), `MEMORY_BUSY` (503 with `Retry-After`, about 30 s — the file store is busy; idempotent calls such as downloads are retried automatically, see [Retries](#retries)), and `RANDOM_NOT_SUPPORTED` thrown **client-side** (`httpStatus: 0`) when `random` is passed to `list` instead of using `creations.random()` | — |
 
 ## Moderation refusals
 
@@ -102,15 +110,23 @@ cancelled carries neither field.
 | `GENERATION_TIMEOUT` / `PROCESSING_TIMEOUT` | The render took too long and was stopped | Took too long and was stopped. You weren't charged — try a lower quality (or shorter clip). |
 | `NSFW_MAX_EXCEEDED` | The result was filtered out (your Block NSFW setting, or the platform ceiling) | The result was filtered out by your Block NSFW setting. You weren't charged — … |
 | `QUALITY_UNAVAILABLE` / `VIDEO_MODEL_UNAVAILABLE` / `IMAGE_MODEL_UNAVAILABLE` | That quality isn't available right now, or the job's channel closed before it ran | Max quality isn't available right now. You weren't charged. |
+| `ENGINE_RETIRED` | The job was queued for an engine that has since been retired | Gen7 is retired. Run it again: it renders on Gen8.1. You weren't charged. |
 | `INVALID_DURATION` | The clip length is no longer offered (a queued job from before a change of lengths) | That video length is no longer available. You weren't charged — pick another duration. |
-| `TIER_DOWNGRADED` | Your tier no longer includes this quality or length | Your tier no longer includes this quality or length. You weren't charged — pick another option. |
+| `TIER_DOWNGRADED` | Your tier no longer includes this engine, quality or length | Your tier no longer includes this option (engine, quality or length). You weren't charged — pick an available option or upgrade your tier. |
 | `REFERENCE_FETCH_FAILED` | The reference images could not be loaded | The reference images could not be loaded. You weren't charged — try again in a moment. |
+| `ARTISTIC_STYLE_NONE_ENABLED` / `ARTISTIC_STYLE_NO_REFS` | Artist Painter: no artistic style was available, or the chosen style has no images yet | No artistic style is available right now. You weren't charged — try again later. |
+| `WALLPAPER_PRIMARY_MISSING` | The source image of a wallpaper resize was gone when the job ran | The source image for the resize is missing. You weren't charged — pick it again. |
+| `NO_IMAGE_OUTPUT` / `NO_VIDEO_OUTPUT` | The render ended without a file | The render finished without a result. You weren't charged — please try again. |
+| `VISION_UNAVAILABLE` | Moderation could not rate the finished render | Content moderation was unavailable when the render finished. You weren't charged — try again in a moment. |
+| `ADMIN_CANCELLED` | The 2DAI team stopped the job after a render service issue | Stopped by the 2DAI team after a render service issue. You weren't charged — please try again. |
 | `GENERATION_FAILED` | Anything else | Generation failed on our side. You weren't charged — please try again. |
 
 Every one of these outcomes is refunded. `CAPACITY_FULL` and `EXPIRED` are
 worth a retry a little later:
 
 ```ts
+import { GenerationFailedError } from '2dai-cloud-sdk';
+
 try {
   await client.generate.image({ prompt: 'a lighthouse at dusk' });
 } catch (e) {
@@ -126,6 +142,8 @@ try {
 Every server code rides a typed class, so a narrow catch stays readable:
 
 ```ts
+import { ValidationError } from '2dai-cloud-sdk';
+
 try {
   await client.creations.delete(c);
 } catch (e) {

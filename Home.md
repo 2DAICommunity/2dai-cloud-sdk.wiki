@@ -2,8 +2,8 @@
 
 Typed JavaScript/TypeScript client for the [2DAI](https://2dai.io) generation
 API. Generate images (up to 6 references, legible text) and video **with sound** — upload references, organise your cloud drive,
-and download results — all with an API key. Node 18+ and modern browsers, zero
-runtime dependencies.
+and download results — all with an API key. Node 18+, server side (call it from your backend, never from a
+browser), zero runtime dependencies.
 
 ```bash
 npm install 2dai-cloud-sdk
@@ -29,6 +29,8 @@ await client.download(gen, { savePath: './fox' }); // → ./fox.jpg
 | Download | `client.cdn` | authenticated bytes / file / Blob / data-URL |
 | Stats | `client.stats` | storage, streak, volume + spend, most-used refs |
 | Wallet (read-only) | `client.finance` | balance, tier, transactions — opt-in `finance` scope |
+| TIXI chats | `client.chats` | list, search, read and organise your TIXI conversations — opt-in `chats` scope |
+| Studio | `client.studio` | quote, run and schedule your workflows, follow runs — opt-in `studio` scope |
 | Account | `client.me()` | credit, tier, key scopes & spend, the engine per channel, the presets and lengths open to the tier, the 2DAI links (`links`) |
 
 ## Pages
@@ -39,10 +41,12 @@ await client.download(gen, { savePath: './fox' }); // → ./fox.jpg
 - **[Cloud Drive](Cloud-Drive)** — lenses, search, folders & groups, likes, bulk actions, the feed
 - **[Downloading](Downloading)** — the CDN wrapper
 - **[Stats & Wallet](Stats-and-Wallet)** — account analytics + read-only wallet data
+- **[TIXI chats](TIXI-Chats)** — read and organise your TIXI conversations
+- **[Studio](Studio)** — workflows, runs, tasks, Studio folders
 - **[About the Models](About-the-Models)** — the engine per channel (`me().modelLabels`), the `next` channels, 2DAI❤️ART, private cloud
 - **[Keys & Scopes](Keys-and-Scopes)** — scope matrix, spend caps, key hygiene
 - **[Error Handling](Errors)** — typed errors you can branch on
-- **[Troubleshooting](Troubleshooting)** — client-side codes, browser notes, retries & pagination
+- **[Troubleshooting](Troubleshooting)** — client-side codes, server side vs browser, retries & pagination
 - **[Recipes](Recipes)** — end-to-end patterns
 - **[API Reference](API-Reference)** — every method and type
 - **[REST API](REST-API)** — the raw HTTP contract, for any language
@@ -65,8 +69,9 @@ await client.download(gen, { savePath: './fox' }); // → ./fox.jpg
 - **Credit.** API generations spend your account's USD credit exactly like the
   studio. A key can carry an optional spend cap.
 - **Scopes.** Keys are scoped: `read`, `generate`, `manage`, `publish`, plus
-  the opt-in read-only `finance`. The SDK surfaces a `ScopeError` if a call
-  needs a scope your key lacks.
+  the opt-in areas `finance` (read-only wallet), `chats` (TIXI conversations)
+  and `studio` (workflows). The SDK surfaces a `ScopeError` if a call needs a
+  scope your key lacks.
 - **Not on JavaScript?** Everything here is plain HTTP — see the
   **[REST API](REST-API)** page for endpoints, payloads and curl examples.
 - **Proprietary stack on 2DAI's private cloud** — same weights the

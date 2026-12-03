@@ -5,7 +5,9 @@ generation reference or animated into a video — or an MP3 that becomes the
 audio reference of a video clip. The same moderation pass as the studio
 runs server-side, so a flagged upload throws `NsfwRejectedError`.
 
-Requires the `generate` scope.
+Requires the `generate` scope. Uploads open at **Explorer** (403 `UPLOAD_NOT_ALLOWED_FOR_TIER` below). The file size
+cap follows the tier: 10 MB Explorer · 25 MB Holder · 50 MB Believer / Supporter · 100 MB Founder (413
+`FILE_TOO_LARGE` above it). MP4 / M4V clips open at Holder.
 
 ## Node (from a file path)
 
@@ -14,10 +16,12 @@ const up = await client.uploads.image({ path: './portrait.jpg' });
 console.log(up.creationId, up.width, up.height);
 ```
 
-## Browser (from a Blob / File)
+## From a file your backend received (a Blob / File)
+
+The SDK runs server side: a file a user picks in your web app goes to your backend first, which uploads it.
 
 ```ts
-const file = input.files[0];        // <input type="file">
+const file = form.get('file') as File;   // e.g. a multipart form your backend parsed
 const up = await client.uploads.image({ data: file });
 ```
 
@@ -83,7 +87,7 @@ await client.generate.imageWithRefs({
 
 An `.mp4` or `.m4v` clip (the same ISO BMFF container — the platform stores and
 serves it as `.mp4`, `outputExtension: '.mp4'`, `mediaKind: 'video'`, `duration`
-in seconds) needs an account allowed to upload videos (403 `VIDEOS_NOT_ALLOWED`
+in seconds) needs an account allowed to upload videos, from Holder (403 `VIDEOS_NOT_ALLOWED`
 otherwise). A file the platform cannot read is refused with 400 `INVALID_MEDIA`;
 a DRM-protected one — an iTunes / FairPlay purchase, a CENC-encrypted MP4 — with
 400 `PROTECTED_MEDIA`. Both are `ValidationError`s: the file is the problem, not
@@ -106,7 +110,7 @@ counts as one more reference for the price.
 
 ```ts
 const track = await client.uploads.audio({ path: './theme.mp3' });       // Node
-const track2 = await client.uploads.audio({ data: mp3Blob, filename: 'theme.mp3' }); // Browser
+const track2 = await client.uploads.audio({ data: mp3Blob, filename: 'theme.mp3' }); // a Blob / bytes
 const clip = await client.generate.video({
   inputCreationId: frame.creationId,
   prompt: 'the band walks on stage as the intro swells',

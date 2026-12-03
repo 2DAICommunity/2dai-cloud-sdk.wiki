@@ -25,14 +25,14 @@ const asset = await client.cdn.fetch(gen);
 // { bytes: Uint8Array, contentType: 'image/jpeg', ext: 'jpg' }
 ```
 
-## Browser
+## A Blob or a data URL (your backend)
+
+The SDK runs server side. To show a private creation in your web app, your backend fetches it and serves the bytes
+(or a data URL) to its page:
 
 ```ts
-const blob = await client.cdn.toBlob(gen);
-const url = URL.createObjectURL(blob);
-
-// or straight into an <img>:
-img.src = await client.cdn.toDataUrl(gen);
+const blob = await client.cdn.toBlob(gen);         // a Blob
+const dataUrl = await client.cdn.toDataUrl(gen);   // 'data:image/jpeg;base64,…', ready for an <img src>
 ```
 
 ## Previews and thumbnails
@@ -73,12 +73,28 @@ argument, so code written before transforms existed keeps working unchanged:
 const asset = await client.cdn.fetch(gen, ctrl.signal); // still valid
 ```
 
+## Watermark
+
+`watermark: true` (`?watermark=1`) overlays the 2DAI watermark on the returned bytes, bottom right: on an image,
+or on every frame of a video. It composes with the resize options and with `savePath`; an audio file is served as
+is.
+
+```ts
+const marked = await client.cdn.fetch(gen, { watermark: true, maxSide: 1024 });
+await client.cdn.download(gen, { watermark: true, savePath: './share' });
+client.cdn.url(gen, { watermark: true });   // '…/cdn/file/<id>?watermark=1'
+```
+
 ## Just the URL
 
 ```ts
-client.cdn.url(gen);                   // 'https://dapp.2dai.io:444/cdn/file/<id>'
+client.cdn.url(gen);                   // 'https://api.2dai.io/cdn/file/<id>'
 client.cdn.url(gen, { maxSide: 512 }); // '…/cdn/file/<id>?s=512'
 ```
+
+The URL is built on `baseUrl` (default `https://api.2dai.io`). The `downloadUrl` of the SDK's objects is already
+absolute, on the same origin. Over raw REST it is relative and lives outside `/v1`: GET `https://api.2dai.io` +
+`downloadUrl`, not `https://api.2dai.io/v1` + `downloadUrl`.
 
 This raw URL loads directly in an `<img>` **only for public creations**. Private
 creations require the key, so use `fetch` / `toBlob` / `toDataUrl` for those —

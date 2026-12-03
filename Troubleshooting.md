@@ -16,23 +16,24 @@ server response:
 | `BAD_RESPONSE` | 2xx with a non-JSON body (proxy in the way?) | Check `baseUrl` points at the API, not a web page |
 | `NO_CDN_ID` | `cdn.*` couldn't extract a CDN id from the argument | Pass a `Creation`/result object or the id string |
 | `NO_CREATION_ID` | A `creations.*` op couldn't resolve a creation id | Same idea |
-| `UNSUPPORTED` | Node-only option used in a browser (`path`, `savePath`) | Use `data`/`base64` and `toBlob`/`toDataUrl` |
+| `NO_INPUT` | `uploads.image` / `uploads.audio` got none of `path`, `data`, `base64` | Pass exactly one source |
+| `INVALID_TRANSFORM` | A CDN transform (`width`, `height`, `maxSide`) is not a finite number above 0 | Pass a positive number, or leave it out |
+| `RANDOM_NOT_SUPPORTED` | `random` passed to `creations.list` | Call `creations.random()` instead (the server answers the same code, 400, for random on the trash or with `mediaKind: 'audio'`) |
+| `UNSUPPORTED` | Node-only option used outside Node (`path`, `savePath`) | Use `data`/`base64` and `cdn.fetch`/`toBlob`/`toDataUrl` |
 | `HTTP_<status>` | Server error without a machine code | Inspect `err.httpStatus` / `err.details` |
 
 Server-side codes (`INSUFFICIENT_CREDIT`, `KEY_SPEND_LIMIT_REACHED`,
 `MISSING_SCOPE`, `NSFW_REJECTED`, …) are covered in [Errors](Errors).
 
-## Browser usage notes
+## Server side, not the browser
 
-- **Never ship a key in public client code** — anyone reading your bundle can
-  spend your credit. Browser use is for internal tools/dashboards you control.
-- CORS: the API allows browser calls with the `Authorization` header; if you
-  proxy it, forward that header.
+- Direct browser calls work only from 2DAI's own origins; in your own web app, call the SDK from your backend (or
+  a same-origin proxy that forwards Authorization). Never ship the key to the browser.
 - `uploads.image({ path })` and `download(..., { savePath })` are **Node-only**
-  (they throw `UNSUPPORTED`); use `{ data: file }` from an `<input type="file">`
-  and `cdn.toBlob()` / `cdn.toDataUrl()` instead.
+  (they throw `UNSUPPORTED` elsewhere); use `{ data }` / `{ base64 }` and
+  `cdn.fetch()` / `cdn.toBlob()` / `cdn.toDataUrl()` instead.
 - `cdn.url()` loads in an `<img>` only for **public** creations — private ones
-  need the key, so go through `toDataUrl`/`toBlob`.
+  need the key, so your backend fetches them (`cdn.fetch` / `toDataUrl`) and serves the bytes.
 
 ## Retries, rate limits & pagination
 

@@ -5,7 +5,7 @@
 ```ts
 interface ClientOptions {
   apiKey: string;               // required — '2dai_sk_…'
-  baseUrl?: string;             // default 'https://dapp.2dai.io:444'
+  baseUrl?: string;             // default 'https://api.2dai.io' (the old 'https://dapp.2dai.io:444' keeps working)
   fetch?: typeof fetch;
   timeoutMs?: number;           // default 60000
   maxRetries?: number;          // default 2
@@ -62,8 +62,10 @@ interface RefParams {
 }
 interface WallpaperParams {
   inputCreationId: string;       // the creation to expand/resize
-  dimension: string;             // target wallpaper dimension — drives pricing (fail-closed);
-                                 // quality is forced to Ultra server-side (wallpaper keeps its own engine)
+  dimension: string;             // 'standard' | 'photo' | 'widescreen' | 'ultrawide' (landscape, each priced);
+                                 // also 'square', 'portraitphoto', 'portraitstandard', 'portraitwidescreen',
+                                 // 'phonefullscreen' at the 'standard' price; any other id: 400 INVALID_DIMENSION
+                                 // (message, allowed), uncharged · quality is forced to Ultra (wallpaper keeps its own engine)
   refCreationIds?: string[];     // ≤3 extra soft-conditioning refs
   prompt?; allowNSFW?; clientToken?;
 }
@@ -261,6 +263,57 @@ Everything here is **read-only** and (except `tokenPrice` / `tiers`) requires
 a key minted with the opt-in `finance` scope — money mutations don't exist on
 the API-key surface at all. See [Stats & Wallet](Stats-and-Wallet).
 
+## `client.chats`
+
+Opt-in `chats` scope (`read` to list / read, `manage` to organise). Never writes a message. See [TIXI chats](TIXI-Chats).
+
+```ts
+chats.list(opts?: ChatListOptions): Promise<ChatPage>                 // search, chatFolderId ('none'), favorite, mode, excludeNsfw, trashed, sort, limit, page
+chats.get(chatId, opts?: ChatReadOptions): Promise<ChatThread>        // before | from, limit (1..100, default 30), maxChars (0 = full)
+chats.update(chatId, { title?, favorite? }, signal?): Promise<Chat>
+chats.move(chatId, chatFolderId | null, signal?): Promise<{ chat, previousChatFolderId }>
+chats.trash(chatId, signal?) / chats.restore(chatId, signal?): Promise<Chat>
+chats.delete(chatId, signal?): Promise<{ chatId, deleted: true }>     // from the trash only
+chats.restoreMany(chatIds, signal?): Promise<{ restored, chats }>
+chats.purge({ chatIds?, olderThanDays?, signal? }): Promise<{ deleted, chatIds }>
+chats.emptyTrash(signal?): Promise<{ deleted }>
+chats.folders.list(signal?): Promise<{ folders: ChatFolder[], max }>
+chats.folders.create({ title, color? }, signal?) / update(id, { title?, color?, sortIndex? }, signal?): Promise<ChatFolder>
+chats.folders.reorder(ids, signal?): Promise<ChatFolder[]>
+chats.folders.delete(id, { items?: 'keep' | 'trash', signal? }): Promise<ChatFolderDeleteResult>
+```
+
+## `client.studio`
+
+Opt-in `studio` scope (`read` / `manage` / `generate`). Never creates or edits a workflow graph. See [Studio](Studio).
+
+```ts
+studio.workflows.list(opts?): Promise<StudioWorkflowPage>             // workflowFolderId ('none'), favorite, search (q), sort, trashed, limit, page
+studio.workflows.get(workflowId, signal?): Promise<StudioWorkflowDetail>   // boxes, inputs, issues, task, activeRunId, recentRuns
+studio.workflows.update(workflowId, { title?, favorite?, locked? }, signal?): Promise<StudioWorkflow>
+studio.workflows.move(workflowId, workflowFolderId | null, signal?): Promise<StudioWorkflow>
+studio.workflows.trash / restore(workflowId, signal?): Promise<StudioWorkflow>
+studio.workflows.delete(workflowId, signal?): Promise<{ workflowId, deleted: true }>
+studio.workflows.batch('trash' | 'restore' | 'delete', workflowIds, signal?): Promise<{ done, failed }>
+studio.workflows.emptyTrash(signal?): Promise<{ deleted }>
+
+studio.runs.quote(workflowId, { inputs?, force?, signal? }?): Promise<StudioQuote>      // free
+studio.runs.run(workflowId, { inputs?, force?, revision?, maxCostUsd?, signal? }?): Promise<StudioRun>
+studio.runs.get(runId, signal?): Promise<{ run: StudioRun, gate }>
+studio.runs.list({ workflowId?, active?, limit?, before?, signal? }?): Promise<{ runs, gate }>
+studio.runs.waitFor(runId, { intervalMs?, timeoutMs?, signal? }?): Promise<StudioRun>   // default 3 s / 30 min
+studio.runs.cancel(runId, signal?): Promise<StudioRun>
+studio.runs.resume(runId, { maxCostUsd?, signal? }?): Promise<StudioRun>
+
+studio.tasks.list({ workflowId?, signal? }?): Promise<{ tasks, limits }>
+studio.tasks.get(taskId, signal?): Promise<StudioTask>
+studio.tasks.create({ workflowId, trigger, title?, enabled? (default true), inputBoxId?, inputs?, dailySpendCapUsd? }, signal?): Promise<StudioTask>
+studio.tasks.update(taskId, { title?, enabled?, trigger?, inputBoxId?, inputs?, dailySpendCapUsd? }, signal?): Promise<StudioTask>
+studio.tasks.delete(taskId, signal?): Promise<{ taskId, deleted: true }>
+
+studio.folders.*   // like chats.folders, with workflowFolderId
+```
+
 ## `client.cdn`
 
 ```ts
@@ -274,6 +327,7 @@ interface CdnTransform {
   width?: number;      // → ?w — target width in px
   height?: number;     // → ?h — target height in px
   maxSide?: number;    // → ?s — longest edge in px, aspect ratio preserved
+  watermark?: boolean; // → ?watermark=1 — the 2DAI watermark, bottom right (images and video frames)
 }
 interface CdnFetchOptions extends CdnTransform { signal?: AbortSignal }
 interface DownloadOptions extends CdnTransform { savePath?: string; signal?: AbortSignal }
@@ -283,7 +337,8 @@ type CdnFetchArg = AbortSignal | CdnFetchOptions
 The resize happens on the CDN, before the bytes are sent — nothing is decoded
 client-side, so a preview costs a fraction of the transfer. `maxSide` on its own
 scales the longest edge and keeps the aspect ratio; `width` / `height` target
-those axes specifically and may crop. Non-finite or non-positive values throw
+those axes specifically and may crop. `watermark: true` overlays the 2DAI watermark, bottom right (see
+[Downloading](Downloading#watermark)). Non-finite or non-positive values throw
 `ApiError('INVALID_TRANSFORM')` locally, before any request goes out; valid ones
 are rounded to whole pixels. `fetch` / `toBlob` / `toDataUrl` still accept a bare
 `AbortSignal` as their second argument, so pre-transform code keeps working; pass
@@ -306,6 +361,7 @@ interface Account {
   channels?: { video: { default: AccountVideoChannel | null; next }; image: { default: AccountImageChannel | null; next } }   // what the engine behind each channel takes, null = closed (SDK ≥ 3.4.0, server 2.9.0); the flat keys above carry the same arrays
   promptMaxChars?; promptMaxCharsNext?: { tier; max }                   // the prompt cap of the tier (1,500 → 20,000), and the tier that raises it
   links?: PlatformLinks                                                  // the 2DAI links, absolute https (SDK ≥ 3.5.0)
+  studio?: StudioAccount                                                 // key with the studio scope, no policy (SDK ≥ 3.6.0)
 }
 interface PlatformLinks { website; terms; privacy; socials: SocialLink[] }   // https://www.2dai.io, …/terms (Terms of Use), …/privacy
 interface SocialLink { id; name; description; url }                    // telegram, x, instagram, youtube, reddit, tiktok, in the site's order
@@ -316,7 +372,7 @@ interface AccountVideoChannel extends AccountImageChannel { durations: { value; 
   audio: { output; reference; uses: ('music'|'voice')[] }; aspectRatios; outputFps }   // Gen8 video: refs { max: 7, firstFrame: true } = the first frame + up to 6 refCreationIds, sound, 24 fps
 interface KeyContext { keyId; label; scopes: Scope[]; spendLimitUsd: number|null; spentUsd; modelChannels?: ('default'|'next')[];
   maxQuality?; maxVideoQuality?; maxVideoDurationSec? }   // modelChannels: the channels this key's policy may submit to (absent = every channel); the max* ceilings of a key policy (SDK ≥ 3.2.0; maxVideoQuality is high at most for a bot key and for the Telegram bots): above them 403 KEY_POLICY_QUALITY / KEY_POLICY_DURATION, while 'auto' and similar are brought under them
-type Scope = 'read' | 'generate' | 'manage' | 'publish' | 'finance'
+type Scope = 'read' | 'generate' | 'manage' | 'publish' | 'finance' | 'chats' | 'studio'
 
 interface QueueTicket { queueId; status: QueueStatus; quality?; duration?; costUsd? }   // quality: the resolved preset · duration: a video job's queued length (3.2.0) · costUsd present when a charge applied
 interface QueueState { …; videoModel?: 'default' | 'next'; imageModel?: 'default' | 'next'; videoEngine?; imageEngine? }   // the channel submitted on, and the engine that renders it
@@ -335,13 +391,14 @@ interface Creation {
   likes?; isLiked?; isOwner?;               // likes = total count; isLiked = the CALLING account
   nsfwFlagged?; nsfwRate?; username?;       // username on feed / shared-folder rows
   creationDate?; raw?
-  // source: 'web' | 'sdk' | 'mcp' | 'api' — creation origin (SDK ≥ 2.0.1)
+  // source: 'web' | 'sdk' | 'mcp' | 'api' | 'bot' — creation origin (SDK ≥ 2.0.1); imported rows: 'legacy' | 'gen6'
 }
 interface QueueState { queueId; status; quality?; videoModel?; imageModel?; videoEngine?; imageEngine?; costUsd?; creationId?; cdnId?; downloadUrl?; error?; errorCode?; errorMessage?; createdAt?; startedAt?; completedAt? }
 // startedAt (SDK ≥ 2.8.0, server ≥ 2.5.0): when a worker picked the job up — absent while it still waits; with createdAt it gives the elapsed render time of a long clip.
 // errorCode / errorMessage (SDK ≥ 2.5.6): machine code + readable sentence on failed / timeout / expired jobs;
 // error stays the raw outcome string. GenerationFailedError exposes the same errorCode / errorMessage getters.
-type QueueStatus = 'pending'|'pendingCharge'|'processing'|'inProgress'|'completed'|'failed'|'cancelled'|'dismissed'|'timeout'|'expired'
+type QueueStatus = 'pending'|'pendingCharge'|'processing'|'completed'|'failed'|'cancelled'|'dismissed'|'timeout'|'expired'
+// the exported type also keeps 'inProgress' so older code compiles; the server never sends it
 
 interface Folder { folderId; title?; description?; icon?; kind?; isPublicShared?; isShared?; posterCreationId?; groupId?; isFavorite?; createdAt?; updatedAt?; raw? }
 interface CreationPage { creations: Creation[]; page?; limit?; count?; nextBeforeDate? }  // count = rows in THIS page
