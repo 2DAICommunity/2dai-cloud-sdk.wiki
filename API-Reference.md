@@ -54,9 +54,10 @@ without `read`, an `ABORTED` abort. The job exists and may be charged: collect i
 it again (SDK ≥ 3.7.0).
 
 A duplicate submit (the same `clientToken`, or the same body within ~5 s) answers 409 `IDEMPOTENT_RETRY` with the
-first job's `queueId` (your own only; server 2.15.7+). With `wait: true` the SDK follows that job and resolves with it
-— charged once, its `costUsd` and `quality`; with `wait: false` the `ValidationError` carries `err.queueId`
-(SDK ≥ 3.7.0). A completed job's status carries its `creation`, which the wait uses instead of a second request.
+first job's `queueId` (your own only; server 2.15.7+). With `wait: true` and your own `clientToken` the SDK follows
+that job and resolves with it — charged once, its `costUsd` and `quality`; without a token (SDK ≥ 3.7.1), or with
+`wait: false`, the `ValidationError` carries `err.queueId` (SDK ≥ 3.7.0). Several identical generations at once need a
+distinct `clientToken` each. A completed job's status carries its `creation`, which the wait uses instead of a second request.
 
 ```ts
 interface ImageParams {

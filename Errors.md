@@ -117,7 +117,7 @@ An error without `queueId` from a `generate.*` call means the submit itself was 
 spot is a submit whose reply is lost on the way back (`NETWORK_ERROR` / `TIMEOUT` with no `queueId`): it may have been
 accepted. Send your own hex `clientToken` and resend the same body with the same token: the server answers 409
 `IDEMPOTENT_RETRY` instead of charging twice, with the first job's `queueId` (your own only; server 2.15.7+). A waiting
-call (SDK ≥ 3.7.0) follows that job by itself; with `wait: false` read `err.queueId`. `generate.similar` takes a
+call with your token (SDK ≥ 3.7.0) follows that job by itself; with `wait: false` read `err.queueId`. `generate.similar` takes a
 `clientToken` too (SDK ≥ 3.7.0).
 
 ## Why a generation failed
