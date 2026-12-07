@@ -12,7 +12,7 @@ to **20 active keys**.
 | Scope | Unlocks |
 |---|---|
 | `read` | `me()`, `creations.list/random/feed/get`, `queue.get/waitFor`, `folders.list`, `folders.groups.list`, `artisticStyles.list`, `uploads.checkDuplicate`, `stats.*`, `finance.tokenPrice/tiers`, all `cdn.*` downloads |
-| `generate` | `generate.*` (image / refs / artistic style / wallpaper / video / similar), `uploads.image` / `uploads.audio`, `queue.cancel`, `creations.explainNsfw/scoreFaceRef/scoreCharacterRef` (their first, uncached call burns an LLM pass) |
+| `generate` | `generate.*` (image / refs / artistic style / wallpaper / video / similar), `uploads.image` / `uploads.audio`, `queue.cancel`, `creations.explainNsfw/scoreFaceRef/scoreCharacterRef` (their first, uncached call burns an LLM pass) — waiting for a generation (`wait: true`, the default) reads the queue, so it needs `read` too |
 | `manage` | `creations.move/trash/restore/delete/clone/like/flagNsfw/reorder/batch`, `folders.create/update/delete`, `folders.groups.create/rename/remove` |
 | `publish` | `creations.publish/unpublish` |
 | `finance` | `finance.wallet/tier/lock/transactions/balanceHistory/creditHistory/creditSources` — read-only wallet data, **off by default** (see below) |
@@ -27,19 +27,25 @@ Calling a method your key doesn't cover throws a **`ScopeError`**
 `scopes` — e.g. a `read`-only key calling `generate.image()`:
 
 ```
-403 { error: 'MISSING_SCOPE', requiredScope: 'generate', scopes: ['read'] }
+403 { error: 'MISSING_SCOPE', requiredScope: 'generate', requiredScopes: ['generate'], scopes: ['read'] }
 ```
 
-Routes that need two scopes (`chats` + `read`, `studio` + `generate`, …) also send `requiredScopes`, every scope the
-route needs (`err.requiredScopes`); `requiredScope` is the first one the key lacks.
+`requiredScopes` lists every scope the route needs (`err.requiredScopes`) — two on the chats and Studio routes
+(`chats` + `read`, `studio` + `generate`, …), one elsewhere (sent on every route since server 2.15.7);
+`requiredScope` is the first one the key lacks.
+
+A key with `generate` but not `read` can submit, not wait: use `{ wait: false }` and collect the job from a key that
+has `read`. If it waits anyway, the submit is accepted (and charged) and the wait throws a `ScopeError`
+(`requiredScope: 'read'`) that carries the job's `queueId` (SDK ≥ 3.7.0) — collect it, never submit it again.
 
 ## Opt-in areas: `finance`, `chats`, `studio`
 
 These three scopes are **never** in a key's defaults and never added to an existing key: tick them when you mint the
 key. `chats` and `studio` work with a verb — a key with `chats` but without `read` cannot read a chat.
 
-**Bot, community and partner keys** (keys with a policy) are refused on all three areas, even when they carry the
-scope: 403 `KEY_POLICY_FORBIDDEN` (`KeyPolicyForbiddenError`). That covers every `/v1/chats*` and `/v1/studio*`
+**Bot, community and partner keys** (keys with a policy) are refused on all three areas, with or without the scope:
+403 `KEY_POLICY_FORBIDDEN` (`KeyPolicyForbiddenError`) — the policy is checked before the scope (on the `finance`
+routes since server 2.15.7; before, a policy key without `finance` got `MISSING_SCOPE`). That covers every `/v1/chats*` and `/v1/studio*`
 route and the 7 `finance` routes (`/v1/wallet`, `/v1/account/tier`, `/v1/wallet/lock`, `/v1/wallet/transactions`,
 `/v1/wallet/balance-history`, `/v1/wallet/credit-history`, `/v1/wallet/credit/sources`). `/v1/me`, `/v1/tiers` and
 `/v1/token/price` are unchanged.

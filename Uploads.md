@@ -34,7 +34,13 @@ await client.uploads.image({ base64: '...', filename: 'ref.jpg', contentType: 'i
 
 `UploadInput` accepts exactly one source: `path` (Node), `data`
 (`Uint8Array | ArrayBuffer | Blob`), or `base64`. `filename` and `contentType`
-are optional (inferred when possible).
+are optional (inferred when possible; without a filename the file is named after its type, `upload.png`,
+`upload.mp3`, …). The server reads the MIME type, never the extension.
+
+Uploads need the `generate` scope. An upload carries the file and waits for the moderation pass, so it gets at least
+3 minutes before timing out (a longer client `timeoutMs` wins), and it is never retried by the SDK. Two refusals are
+worth a retry later: 429 `UPLOAD_IN_PROGRESS` (too many uploads at once on the account, `max`) and 503 `UPLOAD_BUSY`
+(the server's upload buffer is full, retry after `retryAfterS`).
 
 ## File it into a folder
 

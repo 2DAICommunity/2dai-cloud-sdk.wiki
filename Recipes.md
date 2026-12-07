@@ -56,6 +56,20 @@ const finished = await Promise.all(
 const done = finished.filter((s) => s.status === 'completed');
 ```
 
+With many tickets, poll them together instead — one request per round for up to 50 jobs (SDK ≥ 3.7.0, server
+2.15.7+); a completed job carries its `creation`:
+
+```ts
+const pending = new Set(tickets.map((t) => t.queueId));
+const terminal = new Set(['completed', 'failed', 'cancelled', 'dismissed', 'timeout', 'expired']);
+while (pending.size) {
+  const { items, missing } = await client.queue.getMany([...pending].slice(0, 50));
+  for (const s of items) if (terminal.has(s.status)) { pending.delete(s.queueId); handle(s); }
+  for (const id of missing) pending.delete(id);   // unknown or not yours
+  await new Promise((r) => setTimeout(r, 2000));
+}
+```
+
 ## Upload a reference, then a face-consistent series
 
 ```ts
@@ -182,12 +196,16 @@ afterAll(async () => {
 ## Cancel a slow generation
 
 ```ts
+import { ApiError } from '2dai-cloud-sdk';
+
 const ctrl = new AbortController();
 const t = setTimeout(() => ctrl.abort(), 20_000);
 try {
   const gen = await client.generate.image({ prompt: '…', quality: 'max' }, { signal: ctrl.signal });
 } catch (err) {
-  // TimeoutError / aborted — the job may still finish server-side; find it via creations.list
+  // Aborted after the submit: the job keeps running and stays charged — err.queueId names it
+  // (queue.waitFor / queue.get later, or queue.cancel while it is still pending). No queueId: nothing was queued.
+  if (err instanceof ApiError && err.queueId) await client.queue.cancel(err.queueId).catch(() => {});
 } finally {
   clearTimeout(t);
 }

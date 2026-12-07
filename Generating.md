@@ -2,7 +2,8 @@
 
 All generation goes through an async queue. By default the SDK **polls to
 completion** and resolves the finished creation; pass `{ wait: false }` to get
-the queue ticket immediately.
+the queue ticket immediately. Submitting needs the `generate` scope; waiting reads the queue, so it needs `read`
+too. The charge happens when the server accepts the submit — see [A paid job is never lost](#a-paid-job-is-never-lost).
 
 ## Images
 
@@ -310,6 +311,9 @@ the usual price:
 ```ts
 const again = await client.generate.similar(gen);            // Creation, result or id
 const ticket = await client.generate.similar(gen, { wait: false });
+
+// A hex clientToken makes a retry safe: the same token again is not charged twice (SDK ≥ 3.7.0, server 2.15.7+).
+const safe = await client.generate.similar(gen, { clientToken: 'a1b2c3d4e5f6' });
 ```
 
 The new creation records its parent in `raw.retriedFromCreationId`. Works for
@@ -337,12 +341,44 @@ if (state.status === 'completed') {
 
 // Or a one-off status read
 const now = await client.queue.get(queueId);
+now.creation;   // a completed job carries its creation, exactly what creations.get returns (SDK ≥ 3.7.0, server 2.15.7+)
+
+// Several jobs in one request (≤ 50 ids): items in the order asked, missing = unknown or not yours
+const { items, missing } = await client.queue.getMany([queueId, otherQueueId]);
 ```
+
+A waiting `generate.*` reads the creation from the completed status, so it makes one request less per generation
+(older servers: the SDK still fetches it).
+
+**Duplicates.** The server de-duplicates a submit repeated with the same `clientToken` (or the same body within
+~5 s): 409 `IDEMPOTENT_RETRY`, nothing charged twice. Since server 2.15.7 that answer names the first job
+(`queueId`, your own only), and a waiting `generate.*` (SDK ≥ 3.7.0) follows it and resolves with that job; with
+`wait: false` read it from `err.queueId`.
 
 `waitFor` resolves on **any** terminal status (`completed`, `failed`,
 `cancelled`, `dismissed`, `timeout`, `expired`) — inspect `.status`. When you use the
 blocking `generate.*` (default), a non-`completed` result throws
 `GenerationFailedError`, and exceeding your deadline throws `TimeoutError`.
+
+### A paid job is never lost
+
+While a wait runs (`generate.*` with `wait: true`, `queue.waitFor`), a status read that fails for a moment — a
+dropped connection, an empty 429 from the IP throttle, a 5xx during an API restart — is read again at the next tick
+until the deadline (SDK ≥ 3.7.0). Once the submit is accepted, every error the wait throws carries the job's
+`queueId`: `TimeoutError` at the deadline, `ScopeError` for a key without `read`, `ABORTED`, `GenerationFailedError`.
+
+```ts
+import { ApiError } from '2dai-cloud-sdk';
+
+try {
+  return await client.generate.image({ prompt: 'a lighthouse at dusk' });
+} catch (err) {
+  if (err instanceof ApiError && err.queueId) return client.queue.waitFor(err.queueId);   // the same paid job
+  throw err;                                                                              // refused: nothing charged
+}
+```
+
+Never submit the same job again after an error that carries `queueId` — it would run, and be charged, twice.
 A job that ended `failed`, `timeout` or `expired` carries `errorCode` (to branch
 on) and `errorMessage` (to show) — see [Errors → Why a generation failed](Errors#why-a-generation-failed).
 

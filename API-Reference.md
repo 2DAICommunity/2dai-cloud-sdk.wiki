@@ -7,8 +7,9 @@ interface ClientOptions {
   apiKey: string;               // required — '2dai_sk_…'
   baseUrl?: string;             // default 'https://api.2dai.io' (the old 'https://dapp.2dai.io:444' keeps working)
   fetch?: typeof fetch;
-  timeoutMs?: number;           // default 60000
-  maxRetries?: number;          // default 2
+  timeoutMs?: number;           // default 60000; an upload gets at least 180000
+  maxRetries?: number;          // default 2 — retries of a read (every GET, and a Studio quote) on 429 / 5xx /
+                                // network errors, honouring Retry-After. A write is never sent twice.
   integration?: 'sdk' | 'mcp' | 'telegram';  // default 'sdk'
   integrationVersion?: string;  // semver, e.g. '1.4.0'
 }
@@ -38,11 +39,24 @@ generate.imageWithRefs(params: RefParams, opts?): Promise<GenerationResult | Que
 generate.wallpaper(params: WallpaperParams, opts?): Promise<GenerationResult | QueueTicket>
 generate.artisticStyle(params: ArtisticStyleParams, opts?): Promise<GenerationResult | QueueTicket>   // curated artistic style
 generate.video(params: VideoParams, opts?): Promise<GenerationResult | QueueTicket>
-generate.similar(ref: CreationRef, opts?): Promise<GenerationResult | QueueTicket>         // re-run a stored creation; a clip steps down to the longest length the tier and key allow
+generate.similar(ref: CreationRef, opts?: SimilarOptions): Promise<GenerationResult | QueueTicket>   // re-run a stored creation; a clip steps down to the longest length the tier and key allow
+// SimilarOptions = SubmitOptions & { clientToken?; telegramUser? } — clientToken honoured from server 2.15.7 (SDK ≥ 3.7.0)
 ```
 
 `SubmitOptions`: `{ wait? (default true), intervalMs? (default 2000),
 timeoutMs? (default 300000; 1200000 for a video job, 3.2.0), signal? }` — same defaults for `WaitOptions`.
+
+Scopes: every submit needs `generate`; waiting reads `GET /v1/queue/:id` and `GET /v1/creations/:id`, so
+`wait: true` needs `read` too. A submit is never retried. While waiting, a status read that fails for a moment
+(network, 429, 5xx) is read again until `timeoutMs`; once the submit is accepted, every error carries the job's
+`queueId` (`err.queueId`, also in `err.details`) — a `TimeoutError` at the deadline, a `ScopeError` for a key
+without `read`, an `ABORTED` abort. The job exists and may be charged: collect it with `queue.waitFor`, never submit
+it again (SDK ≥ 3.7.0).
+
+A duplicate submit (the same `clientToken`, or the same body within ~5 s) answers 409 `IDEMPOTENT_RETRY` with the
+first job's `queueId` (your own only; server 2.15.7+). With `wait: true` the SDK follows that job and resolves with it
+— charged once, its `costUsd` and `quality`; with `wait: false` the `ValidationError` carries `err.queueId`
+(SDK ≥ 3.7.0). A completed job's status carries its `creation`, which the wait uses instead of a second request.
 
 ```ts
 interface ImageParams {
@@ -54,8 +68,9 @@ interface ImageParams {
 }
 interface RefParams {
   tool: 'character-ref' | 'style-transfer' | 'smart-edit';   // 'face-ref' merged into 'character-ref' (3.0.0)
-  refCreationIds: string[];      // ≤6 identity refs (character; face photos lock the face) · ≤6 style sources ·
-                                 // smart-edit: refs[0] = the image to EDIT, ≤6 total
+  refCreationIds?: string[];     // ≤6 identity refs (character; face photos lock the face) · ≤6 style sources ·
+                                 // smart-edit: refs[0] = the image to EDIT, ≤6 total · required (400 REFS_REQUIRED)
+                                 // except character-ref through a registered community bot key
   prompt?; quality?; aspectRatio?; width?; height?; allowNSFW?;
   extractionDirective?;          // style-transfer only, default 'style'
   clientToken?;
@@ -88,14 +103,28 @@ Reference caps are strict — exceeding a tool's cap rejects with a 400
 ## `client.queue`
 
 ```ts
-queue.get(queueId: string, signal?): Promise<QueueState>
-queue.waitFor(queueId: string, opts?: WaitOptions): Promise<QueueState>  // resolves on any terminal status
-queue.cancel(queueId: string, signal?): Promise<{ queueId, status: 'cancelled' }>
+queue.get(queueId: string, signal?): Promise<QueueState>                 // scope read
+queue.getMany(queueIds: string[], signal?): Promise<QueueBatch>          // scope read · ≤ 50 ids (SDK ≥ 3.7.0, server 2.15.7+)
+queue.waitFor(queueId: string, opts?: WaitOptions): Promise<QueueState>  // scope read · resolves on any terminal status
+queue.cancel(queueId: string, signal?): Promise<{ queueId, status: 'cancelled' }>   // scope generate
 ```
 
 `cancel` only works while the item is still **pending** — the charge is
 refunded and the queue slot released. Once a worker picked it up the server
 answers 409 `NOT_PENDING` (current status in `details.status`).
+
+`waitFor` reads the status every `intervalMs`; a read that fails for a moment (network, 429, 5xx) is read again at
+the next tick, and past `timeoutMs` it throws `TimeoutError` with the `queueId` while the job keeps running. A
+refusal that will not pass by waiting (404 `QUEUE_ITEM_NOT_FOUND`, a revoked key, an abort) throws at once, with the
+`queueId` in `details` (SDK ≥ 3.7.0).
+
+```ts
+interface QueueBatch { items: QueueState[]; missing: string[] }   // items in the order asked; missing = unknown or not yours
+```
+
+`getMany` reads up to 50 jobs in one `GET /v1/queue?ids=…` (duplicates count once). 400 `QUEUE_IDS_REQUIRED` (no
+id), `TOO_MANY_QUEUE_IDS` (`max`, `got`), `INVALID_QUEUE_ID` (`queueId`) — `ValidationError`s. Like every read it is
+retried on 429 / 5xx.
 
 ## `client.creations`
 
@@ -105,7 +134,7 @@ creations.random(opts?: RandomOptions): Promise<Creation | null>   // ONE unifor
 creations.feed(opts?: FeedOptions): Promise<FeedPage>              // the cross-user public feed
 creations.get(ref: CreationRef, signal?): Promise<Creation>
 creations.clone(ref, signal?): Promise<Creation>                   // byte-identical duplicate (images only)
-creations.move(ref, target: string | null, signal?): Promise<{ creationId, folderId }>  // 'root'|null = detach
+creations.move(ref, target: string | null, signal?): Promise<{ creationId, folderId, previousFolderId? }>  // 'root'|null = detach · previousFolderId: where it was (undo)
 creations.trash(ref, signal?): Promise<{ creationId, trashed }>
 creations.restore(ref, signal?): Promise<{ creationId, trashed }>
 creations.delete(ref, signal?): Promise<{ creationId, deleted }>          // must be trashed first
@@ -142,14 +171,15 @@ interface CreationFilterOptions {  // shared by list + random
   ratioFilter?: RatioBucket | string;  // 'square'|'landscape'|'portrait', or a comma set
   from?: string | number;          // ISO or epoch ms
   to?: string | number;
-  hideFiled?: boolean;             // history/uploaded/likes/sdk/mcp lenses only
+  hideFiled?: boolean;             // history/uploaded/likes/sdk/mcp/tg lenses only
   usedRef?: CreationRef;           // creations BUILT FROM this one (refs + lineage)
   likeFilter?: LikeFilter;         // the KEY OWNER's likes, any mode, shared folders included (SDK ≥ 3.1.0)
   mediaKind?: MediaKind;           // 'image' (GIFs included) | 'video' (clips) | 'audio' (MP3 uploads) (SDK ≥ 3.1.0)
   blockNsfw?: boolean;             // hide NSFW rows on this call — sends blockNSFW=1 (SDK ≥ 3.1.0)
   signal?: AbortSignal;
 }
-type CreationActivity = 'all'|'history'|'uploaded'|'likes'|'public'|'trash'|'sdk'|'mcp'|'portfolio'
+type CreationActivity = 'all'|'history'|'uploaded'|'likes'|'public'|'trash'|'sdk'|'mcp'|'tg'|'portfolio'
+  |'communityuploads'|'communitycreations'   // tg: made through the official Telegram bot · community*: your community bot's members (SDK ≥ 3.7.0)
 type CreationSort = 'newest'|'oldest'|'updated'|'size-desc'|'size-asc'|'type-asc'|'type-desc'
 type LikeFilter = 'liked'|'unliked'
 type MediaKind = 'image'|'video'|'audio'
@@ -168,6 +198,11 @@ with the same code — `list` always returns a page. An unknown `likeFilter` /
 ref scores are cached on the row: the first call burns a vision-LLM pass
 (hence the `generate` scope), repeats are free.
 
+Scopes: `list`, `random`, `feed`, `get` need `read`; `clone`, `move`, `trash`, `restore`, `delete`, `like`,
+`flagNsfw`, `reorder`, `batch` need `manage`; `publish` / `unpublish` need `publish`; `explainNsfw`,
+`scoreFaceRef`, `scoreCharacterRef` need `generate`. `trash`, `restore`, `publish`, `unpublish` and `like` are
+idempotent: repeating one changes nothing.
+
 ## `client.folders`
 
 ```ts
@@ -176,13 +211,14 @@ folders.create(input: { title, description?, groupId? }, signal?): Promise<Folde
 folders.update(folderId, patch: FolderPatch, signal?): Promise<Folder>
 folders.delete(folderId, opts?: { trashContents?, signal? }): Promise<{ folderId, deleted }>
 
-folders.groups.list(signal?): Promise<FolderGroup[]>                    // sidebar (index) order
-folders.groups.create(title: string, signal?): Promise<FolderGroup>     // max 100 groups
+folders.groups.list(arg?: AbortSignal | { sort?: FolderSort; signal? }): Promise<FolderGroup[]>   // sidebar (index) order by default
+folders.groups.create(input: string | { title; color? }, signal?): Promise<FolderGroup>          // max 100 groups
+folders.groups.update(groupId, patch: { title?; color? }, signal?): Promise<FolderGroup>         // SDK ≥ 3.7.0
 folders.groups.rename(groupId, title, signal?): Promise<FolderGroup>
 folders.groups.remove(groupId, signal?): Promise<{ groupId, deleted }>  // detaches member folders only
 
 interface FolderListOptions { limit?; beforeDate?; sort?: FolderSort; signal? }
-type FolderSort = 'index' | 'date-desc' | 'date-asc' | 'name-asc' | 'name-desc' | 'update-desc'
+type FolderSort = 'index' | 'date-desc' | 'date-asc' | 'name-asc' | 'name-desc' | 'update-desc'   // an unknown value = index
 interface FolderPatch {
   title?: string;
   description?: string;
@@ -190,7 +226,9 @@ interface FolderPatch {
   posterCreationId?: string | null;  // string = pin as poster, null = clear
   isFavorite?: boolean;              // star/unstar in the sidebar
 }
-interface FolderGroup { groupId; title; sortIndex?; collapsed?; createdAt?; updatedAt? }
+interface FolderGroup { groupId; title; sortIndex?; collapsed?; color?: FolderColor; createdAt?; updatedAt? }   // color: SDK ≥ 3.7.0, server 2.15.7+; absent when none
+// FolderGroupInput { title; color? } · FolderGroupPatch { title?; color? } · FolderGroupListOptions { sort?; signal? }
+// FolderColor = 'violet' | 'indigo' | 'blue' | 'sky' | 'teal' | 'green' | 'amber' | 'orange' | 'pink' | 'red' (else 400 INVALID_COLOR)
 ```
 
 `list` returns a page (newest first by default, `limit` 1..100 default 20) —
@@ -198,12 +236,14 @@ paginate with `nextBeforeDate`. The cursor is only emitted for the default and
 `date-desc` orderings: `beforeDate` filters on the creation date, so any other
 `sort` is honoured but comes back without `nextBeforeDate` — raise `limit`
 instead. The bare-`AbortSignal` call form (`folders.list(signal)`) still works.
-Hitting a cap answers 409 `FOLDER_LIMIT_REACHED` / `GROUP_LIMIT_REACHED`.
+Hitting a cap answers 409 `FOLDER_LIMIT_REACHED` / `GROUP_LIMIT_REACHED`. Titles are 1..40 characters (400
+`INVALID_TITLE`). `list` / `groups.list` need `read`; every other folder call needs `manage`. Deleting a folder pauses
+the Studio tasks that watch it or save into it (`FOLDER_GONE`) and never edits a workflow.
 
 ## `client.artisticStyles`
 
 ```ts
-artisticStyles.list(signal?): Promise<ArtisticStyle[]>   // { artisticStyleId, title, blurb?, thumbnailCdnId?, thumbnailCdnExt? }
+artisticStyles.list(signal?): Promise<ArtisticStyle[]>   // { artisticStyleId, title, blurb?, thumbnailCreationId?, thumbnailCdnId?, thumbnailCdnExt? }
 ```
 
 Read scope. The curated styles available to `generate.artisticStyle`; fetch a
@@ -229,7 +269,8 @@ interface DuplicateCheck { duplicate: boolean; existingCreationId: string | null
 
 `checkDuplicate` is an advisory pre-flight (scope `read`): the upload itself
 still re-checks, so treat a `false` as a hint, not a lock. A `targetFolderId`
-you can't write to answers 403 `INVALID_FOLDER` and nothing is kept.
+you can't write to answers 403 `INVALID_FOLDER` and nothing is kept. `image` and `audio` need the `generate` scope
+and get at least 180 s before timing out (a longer client `timeoutMs` wins).
 
 ## `client.stats`
 
@@ -301,7 +342,7 @@ studio.runs.quote(workflowId, { inputs?, force?, signal? }?): Promise<StudioQuot
 studio.runs.run(workflowId, { inputs?, force?, revision?, maxCostUsd?, signal? }?): Promise<StudioRun>
 studio.runs.get(runId, signal?): Promise<{ run: StudioRun, gate }>
 studio.runs.list({ workflowId?, active?, limit?, before?, signal? }?): Promise<{ runs, gate }>
-studio.runs.waitFor(runId, { intervalMs?, timeoutMs?, signal? }?): Promise<StudioRun>   // default 3 s / 30 min
+studio.runs.waitFor(runId, { intervalMs?, timeoutMs?, signal? }?): Promise<StudioRun>   // default 3 s / 30 min; a read that fails for a moment is read again
 studio.runs.cancel(runId, signal?): Promise<StudioRun>
 studio.runs.resume(runId, { maxCostUsd?, signal? }?): Promise<StudioRun>
 
@@ -365,7 +406,7 @@ interface Account {
 }
 interface PlatformLinks { website; terms; privacy; socials: SocialLink[] }   // https://www.2dai.io, …/terms (Terms of Use), …/privacy
 interface SocialLink { id; name; description; url }                    // telegram, x, instagram, youtube, reddit, tiktok, in the site's order
-interface QualityPreset { id; name; description; allowed; recommended }
+interface QualityPreset { id; name; description; allowed; recommended }   // exported (SDK ≥ 3.7.0)
 interface AccountImageChannel { engine; family; label; displayName?; allowed; qualities: QualityPreset[];
   refs: { max; firstFrame? }; negativePrompt; traits? }                 // Gen8 images: refs.max 6
 interface AccountVideoChannel extends AccountImageChannel { durations: { value; label; locked; recommended? }[]; defaultDuration;
@@ -377,7 +418,7 @@ type Scope = 'read' | 'generate' | 'manage' | 'publish' | 'finance' | 'chats' | 
 interface QueueTicket { queueId; status: QueueStatus; quality?; duration?; costUsd? }   // quality: the resolved preset · duration: a video job's queued length (3.2.0) · costUsd present when a charge applied
 interface QueueState { …; videoModel?: 'default' | 'next'; imageModel?: 'default' | 'next'; videoEngine?; imageEngine? }   // the channel submitted on, and the engine that renders it
 interface ApiErrorBody { error?; message?; [key: string]: unknown } // raw parsed error payload (err.details)
-class ApiError { code; httpStatus; message; details; category?; termsUrl? }   // category / termsUrl: set on a moderation refusal (SDK ≥ 3.5.0), termsUrl always absolute
+class ApiError { code; httpStatus; message; details; category?; termsUrl?; queueId? }   // category / termsUrl: set on a moderation refusal (SDK ≥ 3.5.0), termsUrl always absolute · queueId: the generation an error is about, set once a submit was accepted (SDK ≥ 3.7.0)
 
 interface GenerationResult extends Creation { queueId; costUsd? }
 interface Creation {
@@ -393,7 +434,8 @@ interface Creation {
   creationDate?; raw?
   // source: 'web' | 'sdk' | 'mcp' | 'api' | 'bot' — creation origin (SDK ≥ 2.0.1); imported rows: 'legacy' | 'gen6'
 }
-interface QueueState { queueId; status; quality?; videoModel?; imageModel?; videoEngine?; imageEngine?; costUsd?; creationId?; cdnId?; downloadUrl?; error?; errorCode?; errorMessage?; createdAt?; startedAt?; completedAt? }
+interface QueueState { queueId; status; quality?; videoModel?; imageModel?; videoEngine?; imageEngine?; costUsd?; creationId?; cdnId?; downloadUrl?; error?; errorCode?; errorMessage?; createdAt?; startedAt?; completedAt?; creation?: Creation }
+// creation (SDK ≥ 3.7.0, server 2.15.7+): on a completed job whose creation is still yours, exactly what creations.get returns.
 // startedAt (SDK ≥ 2.8.0, server ≥ 2.5.0): when a worker picked the job up — absent while it still waits; with createdAt it gives the elapsed render time of a long clip.
 // errorCode / errorMessage (SDK ≥ 2.5.6): machine code + readable sentence on failed / timeout / expired jobs;
 // error stays the raw outcome string. GenerationFailedError exposes the same errorCode / errorMessage getters.

@@ -122,8 +122,8 @@ These can come back from **any** endpoint:
 |---|---|---|
 | 401 | `INVALID_API_KEY` | Bad, malformed or revoked key |
 | 401 | `ACCOUNT_UNAVAILABLE` | The account is banned, deleted, its email not validated, or the Terms of Use never accepted |
-| 403 | `MISSING_SCOPE` | Key lacks the scope; body carries `requiredScope` + `scopes` (and `requiredScopes`, every scope the route needs, on the chats and Studio routes) |
-| 403 | `KEY_POLICY_FORBIDDEN` | A bot, community or partner key (a key with a policy) on `/v1/chats*`, `/v1/studio*` or a `finance` route |
+| 403 | `MISSING_SCOPE` | Key lacks the scope; body carries `requiredScope`, `requiredScopes` (every scope the route needs; on every route since server 2.15.7) and `scopes` |
+| 403 | `KEY_POLICY_FORBIDDEN` | A bot, community or partner key (a key with a policy) on `/v1/chats*`, `/v1/studio*` or a `finance` route, whatever its scopes (checked before the scope since server 2.15.7) |
 | 503 | `AUTH_UNAVAILABLE` | The key could not be checked right now (`Retry-After: 5`); keep the key and retry |
 | 429 | *(empty body)* | Your IP is throttled (repeated auth failures and 404s, see [Limits](#limits-worth-knowing)); wait and retry |
 
@@ -416,7 +416,8 @@ when the engine behind the channel renders no sound).
 
 ### `POST /v1/generate/similar` — scope `generate`
 
-Body: `{ "creationId": "…" }`. The server re-derives the original tool's
+Body: `{ "creationId": "…", "clientToken"?: "<hex 1-64>" }` (the token is honoured since server 2.15.7, as on the
+other submits). The server re-derives the original tool's
 submit from the stored row (prompt, style, quality, dimensions, references)
 and queues it like any other generation — same ticket response, same pricing,
 same gates, and the per-key spend cap applies. The new creation records its
@@ -454,12 +455,15 @@ server resolved (what `auto` chose, and what `costUsd` was priced on), `duration
 | 403 | `KEY_POLICY_CHANNEL` | `channel` — the key's `modelChannels` policy does not include it |
 | 403 | `KEY_POLICY_QUALITY` | `maxQuality`, `kind` (`image` / `video`), `message` — the key's policy caps the preset (video: `high` at most for a bot key and for the Telegram bots) |
 | 403 | `KEY_POLICY_DURATION` | `maxVideoDurationSec` — the key's policy caps the clip length |
+| 403 | `KEY_POLICY_TOOL` | `tool` — the key's policy does not allow this tool |
+| 403 | `EXTERNAL_AUTHOR_FORBIDDEN` | — `telegramUser` on a key that is not an official bot key |
 | 403 | `NSFW_REJECTED` | `stage`, `rate`, `cap`, `message` (the reason), `category` (prohibited only), `termsUrl` — the prompt was refused, uncharged; see [Errors](#errors) |
 | 403 | `NSFW_REFS_BLOCKED` | `blockedCreationIds`, `message`, `category`, `termsUrl` — a reference image is rated over the account's cap |
 | 409 | `QUEUE_LIMIT_REACHED` | `maxPending`, `current` |
-| 409 | `IDEMPOTENT_RETRY` | — (your identical retry was de-duplicated) |
+| 409 | `IDEMPOTENT_RETRY` | `queueId` (server 2.15.7+) — your identical retry was de-duplicated; `queueId` names the first job when it is yours: poll it instead of submitting again |
 | 413 | `STORAGE_QUOTA_EXCEEDED` | `bytesUsed`, `quotaBytes` |
-| 503 | `PRICING_UNAVAILABLE` | — |
+| 429 | *(empty body)* | — your IP is throttled; nothing was queued or charged |
+| 503 | `PRICING_UNAVAILABLE` | `message` — no price for this engine right now; nothing charged |
 | 503 | `GENERATION_PAUSED` | `message` — submits are frozen for a short maintenance; nothing charged, retry in a few minutes |
 
 Both credit errors fire **before** any charge.
@@ -470,11 +474,14 @@ Both credit errors fire **before** any charge.
 {
   "queueId": "…", "status": "completed", "quality": "max", "imageModel": "default", "imageEngine": "gen8",
   "costUsd": 0.17, "creationId": "…", "outputCdnId": "…", "downloadUrl": "/cdn/file/…",
-  "createdAt": "…", "startedAt": "…", "completedAt": "…"
+  "createdAt": "…", "startedAt": "…", "completedAt": "…",
+  "creation": { "_id": "…", "outputCdnId": "…", "outputWidth": 832, "outputHeight": 1216, "mediaKind": "image", "downloadUrl": "/cdn/file/…", "…": "…" }
 }
 ```
 
-`startedAt` appears once a worker picked the job up (absent while it waits).
+`startedAt` appears once a worker picked the job up (absent while it waits). `creation` (server 2.15.7+) is exactly the
+`creation` object of `GET /v1/creations/:id`, sent only when the job is `completed` and its creation is still yours
+(trashed included, deleted not) — no second request needed.
 
 `error` carries the failure reason on failed rows; `videoModel` / `imageModel`
 name the channel the job was submitted on, `videoEngine` / `imageEngine` the engine that renders it (the creation
@@ -484,6 +491,24 @@ if the id is unknown **or** belongs to someone else.
 Settled rows past your newest ~200 are eventually moved to an archive
 (never deleted); this endpoint reads the archive transparently, so a stored
 `queueId` keeps resolving with its terminal status and `creationId`.
+
+A failed poll (a network error, an empty `429` from the IP throttle, a `5xx`, `503 AUTH_UNAVAILABLE`) says nothing
+about the job: it keeps running and stays charged. Keep the `queueId` and poll again later — never submit the same
+job again. The SDK does this for you until its wait deadline.
+
+### `GET /v1/queue?ids=a,b,c` — scope `read`
+
+Up to 50 jobs in one request (server 2.15.7+): a comma list (or the parameter repeated), blanks dropped, duplicates
+counted once.
+
+```json
+{ "items": [ { "queueId": "…", "status": "completed", "creation": { "…": "…" } }, { "queueId": "…", "status": "processing" } ],
+  "missing": [ "…" ] }
+```
+
+`items` are the `GET /v1/queue/:queueId` bodies, in the order asked; `missing` lists the ids that are unknown or not
+yours. `400 QUEUE_IDS_REQUIRED` (no id), `400 { "error": "TOO_MANY_QUEUE_IDS", "max": 50, "got": … }`,
+`400 { "error": "INVALID_QUEUE_ID", "queueId": "…" }`.
 
 ### `POST /v1/queue/:queueId/cancel` — scope `generate`
 
@@ -516,7 +541,7 @@ body, for when you'd rather keep search text out of URLs and proxy logs.
 | Param | Values | Lens |
 |---|---|---|
 | *(none)* | `folderId` (`__root__` = ungrouped) · `trashed` (`1`/`true`/`yes`) | the default flat listing |
-| `activity` | `all` \| `history` \| `uploaded` \| `likes` \| `public` \| `trash` \| `sdk` \| `mcp` \| `portfolio` | the studio's fixed collections |
+| `activity` | `all` \| `history` \| `uploaded` \| `likes` \| `public` \| `trash` \| `sdk` \| `mcp` \| `tg` \| `portfolio` \| `communityuploads` \| `communitycreations` | the studio's fixed collections (`tg` = made through the official Telegram bot; `community*` = what your community bot's members uploaded / generated with your key); anything else `400 UNKNOWN_ACTIVITY` |
 | `smart` | `faces` \| `videos` \| `crop` \| `alpha` \| `favorites` | smart collections (`favorites` = creations inside starred folders) |
 | `sharedFolderId` | a folder id | a folder shared **with** you (view access) |
 | `groupId` | a folder-group id | every folder filed in that group, one listing (your own groups — see `GET /v1/folder-groups`); `404 GROUP_NOT_FOUND` / `403 NOT_AUTHORIZED` |
@@ -529,7 +554,7 @@ body, for when you'd rather keep search text out of URLs and proxy logs.
 | `sort` | `newest` (default) \| `oldest` \| `updated` \| `size-desc` \| `size-asc` \| `type-asc` \| `type-desc` |
 | `ratioFilter` | `square` \| `landscape` \| `portrait`, or a comma set (`square,portrait`); unknown ids are dropped |
 | `from` / `to` | date range — ISO string or epoch ms |
-| `hideFiled` | `1` — exclude creations already filed into a folder (history/uploaded/likes/sdk/mcp lenses only) |
+| `hideFiled` | `1` — exclude creations already filed into a folder (history/uploaded/likes/sdk/mcp/tg lenses only) |
 | `usedRef` | a creation id — only creations BUILT FROM it: any reference slot or lineage parent counts, clone families expanded; `400 INVALID_USED_REF` on a malformed id |
 | `likeFilter` | `liked` \| `unliked` — keep the creations the key owner liked / did not like; any mode, shared folders included (always your own likes); on `activity=likes`, `unliked` returns nothing. Empty or `all` = no filter; anything else `400 INVALID_LIKE_FILTER` (body `allowed`) |
 | `mediaKind` | `image` (GIFs included) \| `video` (clips: mp4/webm/mov or anything with a duration) \| `audio` (MP3 uploads). Empty or `all` = no filter; anything else `400 INVALID_MEDIA_KIND` (body `allowed`) |
@@ -593,7 +618,7 @@ Note the key is `creation.id` here, not `creationId`.
 
 | Endpoint | Body | Returns |
 |---|---|---|
-| `POST /v1/creations/:id/move` | `{ folderId }` — `null`/`__root__` detaches | `{ creationId, folderId }` |
+| `POST /v1/creations/:id/move` | `{ folderId }` — `null`/`root`/`__root__` detaches | `{ creationId, folderId, previousFolderId }` (`previousFolderId`: where it was, `null` at the root — to undo) |
 | `POST /v1/creations/:id/trash` | — | `{ creationId, trashed: true }` |
 | `POST /v1/creations/:id/restore` | — | `{ creationId, trashed: false }` |
 | `DELETE /v1/creations/:id` | — | `{ creationId, deleted: true }` |
@@ -651,6 +676,8 @@ pass (hence the `generate` scope), repeats answer from the stored result with
 `409 CREATION_IN_TRASH` — restore it first.
 `409 UPLOADED_NOT_PUBLISHABLE` — uploaded source files can't be published, only
 your own generations.
+`409 NSFW_NOT_PUBLISHABLE` — an NSFW creation can't be public.
+`409 CLONE_NOT_PUBLISHABLE` (server 2.15.7+) — « A copy of a creation that is not yours cannot be made public. »
 
 ---
 
@@ -757,12 +784,16 @@ organises collections into. They hold folders, never creations directly:
 
 | Endpoint | Scope | Body | Returns |
 |---|---|---|---|
-| `GET /v1/folder-groups` | `read` | — | `{ groups: [...] }` — sidebar order |
-| `POST /v1/folder-groups` | `manage` | `{ title }` | `{ group }` |
-| `PATCH /v1/folder-groups/:id` | `manage` | `{ title }` | `{ group }` |
+| `GET /v1/folder-groups` | `read` | `sort` | `{ groups: [...] }` — sidebar order (`index`) by default |
+| `POST /v1/folder-groups` | `manage` | `{ title, color? }` | `{ group }` |
+| `PATCH /v1/folder-groups/:id` | `manage` | `{ title?, color? }` — at least one | `{ group }` |
 | `DELETE /v1/folder-groups/:id` | `manage` | — | `{ groupId, deleted: true }` |
 
-Group shape: `{ groupId, title, sortIndex, collapsed, createdAt, updatedAt }`.
+Group shape: `{ groupId, title, sortIndex, collapsed, color?, createdAt, updatedAt }`. `color` (server 2.15.7+) is
+one of `violet`, `indigo`, `blue`, `sky`, `teal`, `green`, `amber`, `orange`, `pink`, `red` (anything else: `400
+INVALID_COLOR`), absent when the group has none; a group created without one takes the next colour of the rotation.
+`sort`: `index` (the drag order, then title), `date-desc`, `date-asc`, `name-asc`, `name-desc`, `update-desc`; any
+other value is `index`.
 An account holds up to **100 groups** (`409 GROUP_LIMIT_REACHED`). Deleting a
 group only **detaches** its member folders back to the ungrouped pane —
 folders and creations are never deleted through this route. Move folders in
@@ -863,8 +894,9 @@ mint defaults); the two catalogue reads only need `read`.
 
 `amount` is a magnitude — the direction comes from `type`. `secondaryUsd` is
 set on swap rows only. A key without the scope gets
-`403 { "error": "MISSING_SCOPE", "requiredScope": "finance", "scopes": [ … ] }`. A bot, community or partner key
-(a key with a policy) gets `403 KEY_POLICY_FORBIDDEN` on these 7 routes, even with `finance`.
+`403 { "error": "MISSING_SCOPE", "requiredScope": "finance", "requiredScopes": ["finance"], "scopes": [ … ] }`. A bot,
+community or partner key (a key with a policy) gets `403 KEY_POLICY_FORBIDDEN` on these 7 routes, with or without
+`finance` (the policy is checked first since server 2.15.7).
 
 ---
 
@@ -927,11 +959,14 @@ that owns them. `404` for unknown ids, `403` when the key may not see that file,
 - **Drive** — 500 folders and 100 folder groups per account
   (`409 FOLDER_LIMIT_REACHED` / `GROUP_LIMIT_REACHED`).
 - **JSON bodies** are capped at 5 MB; prompts at the account's `promptMaxChars` (`GET /v1/me`; tier ladder 1,500 → 20,000).
-- **Idempotency** — submits carry a `clientToken`. Re-sending an identical call
-  within a few seconds returns `409 IDEMPOTENT_RETRY` instead of charging twice.
+- **Idempotency** — submits carry a `clientToken` (`/v1/generate/similar` too since server 2.15.7). Re-sending an
+  identical call within a few seconds returns `409 IDEMPOTENT_RETRY` instead of charging twice, with the first job's
+  `queueId` when it is yours.
   Pass your own token to control the window. Without a valid token the server
   derives one from the call itself (prompt, settings, source and reference ids,
   audio reference, 5 s bucket), so two submits that differ by a reference are
   never mistaken for a retry.
 - **Rate/abuse** — repeated auth failures and 404s count against your IP; a
-  blocked IP gets `429` with an empty body on every route.
+  blocked IP gets `429` with an empty body and no `Retry-After` on every route, for a fixed time (from 15 minutes)
+  whatever it sends meanwhile. Jobs already queued are not affected: keep their `queueId` and read them later.
+  There is no per-key request-count limit today.

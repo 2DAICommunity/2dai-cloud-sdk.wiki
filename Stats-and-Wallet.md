@@ -36,7 +36,7 @@ got is the previous snapshot, so re-fetch in a bit for fresher numbers.
 ### `stats.generations({ days })`
 
 Generation volume and spend over a window — `days` is `30` (default) or `90`,
-anything else is a 400:
+anything else is a 400 `INVALID_DAYS`:
 
 ```ts
 const g = await client.stats.generations({ days: 30 });
@@ -89,7 +89,9 @@ await client.generate.imageWithRefs({
 Read-only wallet data, named 1:1 with the `finance` key scope. The scope is
 **opt-in and never pre-selected** when minting a key; a key without it gets
 403 `MISSING_SCOPE` with `requiredScope: 'finance'` on every method below
-except the last two. And it is read-only in the strongest sense: deposits,
+except the last two, and a bot, community or partner key (a key with a policy) gets 403 `KEY_POLICY_FORBIDDEN`
+(`KeyPolicyForbiddenError`) on the same methods, with or without the scope (server 2.15.7+; older servers answered
+`MISSING_SCOPE` to a policy key without it). And it is read-only in the strongest sense: deposits,
 withdrawals, swaps and locks simply don't exist on the API-key surface, so no
 key — whatever its scopes — can move funds. See
 [Keys & Scopes](Keys-and-Scopes#the-finance-scope).

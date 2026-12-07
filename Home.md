@@ -65,7 +65,8 @@ await client.download(gen, { savePath: './fox' }); // → ./fox.jpg
   `me().modelChannels`). Leave `videoModel` / `imageModel` unset.
 - **Async generation.** Every generation goes through a queue. `generate.*`
   polls to completion by default and returns the finished creation; pass
-  `{ wait: false }` for the ticket.
+  `{ wait: false }` for the ticket. A paid job is never lost: once a submit is accepted every error carries its
+  `queueId` — collect it with `queue.waitFor`, never submit it again (see [Errors](Errors#a-paid-job-is-never-lost)).
 - **Credit.** API generations spend your account's USD credit exactly like the
   studio. A key can carry an optional spend cap.
 - **Scopes.** Keys are scoped: `read`, `generate`, `manage`, `publish`, plus

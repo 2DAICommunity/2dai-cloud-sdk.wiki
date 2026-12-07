@@ -95,8 +95,13 @@ await client.studio.runs.cancel(runId);                           // after the c
 await client.studio.runs.resume(runId, { maxCostUsd: 1 });        // re-runs what failed / was skipped / cancelled
 ```
 
-`waitFor` polls every 3 s for 30 min by default (`intervalMs`, `timeoutMs`, `signal`); past the deadline it throws
-`TimeoutError` with `runId` while the run keeps going.
+`cancel` on a run that already ended answers 409 `NOT_ACTIVE` (with its `status`); `resume` answers 409
+`NOT_RESUMABLE` when nothing is left to run (or a step is still finishing in the queue, `reason: 'row-live'`), and
+409 `WORKFLOW_TRASHED` for a workflow in the trash.
+
+`waitFor` polls every 3 s for 30 min by default (`intervalMs`, `timeoutMs`, `signal`); a read that fails for a moment
+(network, 429, 5xx) is read again at the next tick (SDK ≥ 3.7.0), and past the deadline it throws `TimeoutError` with
+`runId` while the run keeps going.
 
 A run row also says how it started (`startedBy`: `manual`, `api`, `task`, `new-file` — a task run resumed by a key
 stays a task run; `apiKeyLabel` only when started from the API), the key it is charged to (`apiKeyId`), its

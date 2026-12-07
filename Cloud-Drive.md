@@ -67,10 +67,16 @@ collections into. They hold folders, never creations directly:
 
 ```ts
 const groups = await client.folders.groups.list();            // sidebar order
-const group = await client.folders.groups.create('Client work');
-await client.folders.groups.rename(group.groupId, 'Clients');
+const byName = await client.folders.groups.list({ sort: 'name-asc' });
+const group = await client.folders.groups.create({ title: 'Client work', color: 'teal' });   // or just a title
+await client.folders.groups.update(group.groupId, { title: 'Clients', color: 'amber' });
+await client.folders.groups.rename(group.groupId, 'Clients');  // the title alone
 await client.folders.groups.remove(group.groupId);            // detaches member folders — nothing else is deleted
 ```
+
+A group carries its `color` (SDK ≥ 3.7.0, server 2.15.7+): `violet`, `indigo`, `blue`, `sky`, `teal`, `green`,
+`amber`, `orange`, `pink` or `red` (anything else: 400 `INVALID_COLOR`); created without one, it takes the next colour
+of the rotation. `sort` takes the same values as `folders.list` (`index` by default here, the sidebar order).
 
 Move a folder in or out with `folders.update(id, { groupId })` — a group id to
 set, `null` to detach — or create it grouped from the start with
@@ -85,7 +91,8 @@ when ungrouped) plus `isFavorite`.
 await client.creations.move(gen, folder.folderId);
 
 // Back to the drive root
-await client.creations.move(gen, 'root');   // or: move(gen, null)
+const moved = await client.creations.move(gen, 'root');   // or: move(gen, null)
+moved.previousFolderId;   // where it was (null = the root) — move it back to undo (SDK ≥ 3.7.0 types it)
 ```
 
 Every method accepts a creation id **or** any object that carries one
@@ -110,7 +117,9 @@ const root = await client.creations.list({ folderId: 'root' });
 const trash = await client.creations.list({ trashed: true });
 
 // Activity lenses — the studio's fixed collections:
-// all | history | uploaded | likes | public | trash | sdk | mcp | portfolio
+// all | history | uploaded | likes | public | trash | sdk | mcp | tg | portfolio
+// | communityuploads | communitycreations  (tg = the official Telegram bot; community* = your community bot's
+// members, SDK ≥ 3.7.0 types them)
 const uploads = await client.creations.list({ activity: 'uploaded' });
 
 // Smart collections: faces (portraits), videos, crop (cropped images),
@@ -146,7 +155,7 @@ const hits = await client.creations.list({
 });
 
 // hideFiled: skip creations already filed into a folder — meaningful on the
-// history / uploaded / likes / sdk / mcp lenses
+// history / uploaded / likes / sdk / mcp / tg lenses
 const unfiled = await client.creations.list({ activity: 'history', hideFiled: true });
 
 // The studio's cloud filters (SDK ≥ 3.1.0). likeFilter: 'liked' keeps the
@@ -305,5 +314,6 @@ await client.creations.unpublish(gen);  // → { isPublicShared: false }
 ```
 
 Only your own **generated** creations can be published; uploaded source files
-cannot. Publishing a trashed creation returns `409 CREATION_IN_TRASH` — restore
-it first.
+cannot (`409 UPLOADED_NOT_PUBLISHABLE`), nor NSFW ones (`409 NSFW_NOT_PUBLISHABLE`), nor a copy of a creation that is
+not yours (`409 CLONE_NOT_PUBLISHABLE`, server 2.15.7+). Publishing a trashed creation returns `409 CREATION_IN_TRASH`
+— restore it first.

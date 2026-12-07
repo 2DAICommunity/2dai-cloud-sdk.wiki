@@ -83,8 +83,8 @@ await client.download(gen, { savePath: './lighthouse' }); // → ./lighthouse.jp
 new Client({
   apiKey: '2dai_sk_…',   // required
   baseUrl,               // default 'https://api.2dai.io' (the old 'https://dapp.2dai.io:444' keeps working)
-  timeoutMs,             // per-request network timeout, default 60000
-  maxRetries,            // idempotent GET retries on 429/5xx, default 2
+  timeoutMs,             // per-request network timeout, default 60000 (an upload gets at least 180000)
+  maxRetries,            // retries of a read (GET, Studio quote) on 429 / 5xx / network errors, default 2
   fetch,                 // inject a custom fetch (tests / proxies)
   integration,           // 'sdk' (default) | 'mcp' | 'telegram' — official 2DAI integrations
   integrationVersion,    // that integration's own semver, e.g. '1.4.0'

@@ -75,7 +75,9 @@ await client.chats.purge({ chatIds: [id1], olderThanDays: 7 }); // those, if tra
 await client.chats.emptyTrash();
 ```
 
+`update` with neither field answers 400 `NOTHING_TO_UPDATE`, an empty title 400 `INVALID_TITLE`.
 `move` on a trashed chat answers 409 `CHAT_TRASHED` (restore it first); an unknown folder 404 `FOLDER_NOT_FOUND`.
+`restoreMany` without a valid id answers 400 `NOTHING_TO_RESTORE`.
 `purge` refuses a `chatIds` that is not 1..200 valid ids (400 `INVALID_CHAT_IDS`) and an `olderThanDays` that is not
 an integer 1..3650 (400 `INVALID_OLDER_THAN_DAYS`); nothing is deleted then.
 
