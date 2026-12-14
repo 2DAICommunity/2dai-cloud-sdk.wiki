@@ -8,10 +8,10 @@
 
 > **The engine behind each channel** is reported by the API, never hard-coded:
 > `me().modelChannels` gives the engine id per channel (`'gen8'`) and
-> `me().modelLabels` its display names (`{ engine: 'gen8', family: 'Gen8', label: 'Gen8.1' }`), and
+> `me().modelLabels` its display names (`{ engine: 'gen8', family: 'Gen8', label: 'Gen8.2' }`), and
 > `me().channels` (server 2.9.0, SDK ≥ 3.4.0) what that engine takes: reference cap, sound, aspect ratio,
 > frame rate, presets and lengths with the account's access resolved.
-> Today both default channels (`generate.image`, `generate.video`) run **Gen8.1**:
+> Today both default channels (`generate.image`, `generate.video`) run **Gen8.2**:
 > images with up to 6 references kept natively, legible text and long literal
 > prompts; video **with sound**, from a first frame plus up to 6 references,
 > an optional ratio and an optional audio reference. Wallpaper resize keeps its
@@ -41,14 +41,14 @@ The model version is stamped on every generated `Creation`, next to the engine t
 
 ```ts
 const gen = await client.generate.image({ prompt: 'a red origami fox' });
-gen.aiModel;     // 'gen8.1'
+gen.aiModel;     // 'gen8.2'
 gen.imageEngine; // 'gen8'
 ```
 
 Classify history by `videoEngine` / `imageEngine` (or `aiModel`, and `hasAudio` for sound), never by channel:
 `videoModel` / `imageModel` only say which channel the job was submitted on, and a channel can change engine.
 New Gen8 rows carry `videoModel: 'default'`; rows rendered on the `next` channel before the switch carry
-`videoModel: 'next'`; older rows keep `aiModel: 'gen7.2'` or `'gen8.0'`. Wallpaper-resize outputs, new ones
+`videoModel: 'next'`; older rows keep `aiModel: 'gen7.2'`, `'gen8.0'` or `'gen8.1'`. Wallpaper-resize outputs, new ones
 included, carry the `aiModel` and `imageEngine` of the wallpaper engine.
 
 ## Versioning

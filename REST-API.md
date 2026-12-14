@@ -175,16 +175,16 @@ No parameters.
   "videoDurationsNext": [],
   "canUseImageNext": false,
   "modelChannels": { "video": { "default": "gen8", "next": null }, "image": { "default": "gen8", "next": null } },
-  "modelLabels": { "video": { "default": { "engine": "gen8", "family": "Gen8", "label": "Gen8.1" }, "next": null },
-                   "image": { "default": { "engine": "gen8", "family": "Gen8", "label": "Gen8.1" }, "next": null } },
+  "modelLabels": { "video": { "default": { "engine": "gen8", "family": "Gen8", "label": "Gen8.2" }, "next": null },
+                   "image": { "default": { "engine": "gen8", "family": "Gen8", "label": "Gen8.2" }, "next": null } },
   "channels": {
-    "video": { "default": { "engine": "gen8", "family": "Gen8", "label": "Gen8.1", "allowed": true,
+    "video": { "default": { "engine": "gen8", "family": "Gen8", "label": "Gen8.2", "allowed": true,
                             "qualities": [ … same as qualities.video … ], "durations": [ … same as videoDurations … ],
                             "defaultDuration": 5, "refs": { "max": 7, "firstFrame": true },
                             "audio": { "output": true, "reference": true, "uses": ["music", "voice"] },
                             "aspectRatios": true, "outputFps": 24, "negativePrompt": true, "traits": "…" },
                "next": null },
-    "image": { "default": { "engine": "gen8", "family": "Gen8", "label": "Gen8.1", "allowed": true,
+    "image": { "default": { "engine": "gen8", "family": "Gen8", "label": "Gen8.2", "allowed": true,
                             "qualities": [ … same as qualities.image … ], "refs": { "max": 6 }, "negativePrompt": true, "traits": "…" },
                "next": null }
   },
@@ -566,7 +566,7 @@ body, for when you'd rather keep search text out of URLs and proxy logs.
 {
   "creations": [{
     "creationId": "…", "prompt": "…", "description": "…",
-    "toolKind": "image-gen", "style": "…", "quality": "high", "aiModel": "gen8.1", "imageEngine": "gen8",
+    "toolKind": "image-gen", "style": "…", "quality": "high", "aiModel": "gen8.2", "imageEngine": "gen8",
     "outputCdnId": "…", "downloadUrl": "/cdn/file/…",
     "width": 2048, "height": 2048,
     "mediaKind": "image", "hasAudio": false,
@@ -581,7 +581,7 @@ body, for when you'd rather keep search text out of URLs and proxy logs.
 ```
 
 Generated rows carry the engine that rendered them (`videoEngine` / `imageEngine`, e.g. `"gen8"`) and the versioned
-model (`aiModel: "gen8.1"`; older rows `"gen7.2"` or `"gen8.0"`; wallpaper-resize rows, new ones included, carry
+model (`aiModel: "gen8.2"`; older rows `"gen7.2"`, `"gen8.0"` or `"gen8.1"`; wallpaper-resize rows, new ones included, carry
 those of the wallpaper engine). `videoModel` / `imageModel` only name the channel the
 row was submitted on — rows from the `next` channel before the switch carry `"next"` — so classify history by
 engine, not by channel.

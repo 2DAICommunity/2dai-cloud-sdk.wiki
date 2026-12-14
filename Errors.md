@@ -143,7 +143,7 @@ cancelled carries neither field.
 | `GENERATION_TIMEOUT` / `PROCESSING_TIMEOUT` | The render took too long and was stopped | Took too long and was stopped. You weren't charged — try a lower quality (or shorter clip). |
 | `NSFW_MAX_EXCEEDED` | The result was filtered out (your Block NSFW setting, or the platform ceiling) | The result was filtered out by your Block NSFW setting. You weren't charged — … |
 | `QUALITY_UNAVAILABLE` / `VIDEO_MODEL_UNAVAILABLE` / `IMAGE_MODEL_UNAVAILABLE` | That quality isn't available right now, or the job's channel closed before it ran | Max quality isn't available right now. You weren't charged. |
-| `ENGINE_RETIRED` | The job was queued for an engine that has since been retired | Gen7 is retired. Run it again: it renders on Gen8.1. You weren't charged. |
+| `ENGINE_RETIRED` | The job was queued for an engine that has since been retired | Gen7 is retired. Run it again: it renders on Gen8.2. You weren't charged. |
 | `INVALID_DURATION` | The clip length is no longer offered (a queued job from before a change of lengths) | That video length is no longer available. You weren't charged — pick another duration. |
 | `TIER_DOWNGRADED` | Your tier no longer includes this engine, quality or length | Your tier no longer includes this option (engine, quality or length). You weren't charged — pick an available option or upgrade your tier. |
 | `REFERENCE_FETCH_FAILED` | The reference images could not be loaded | The reference images could not be loaded. You weren't charged — try again in a moment. |

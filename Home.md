@@ -54,7 +54,7 @@ await client.download(gen, { savePath: './fox' }); // → ./fox.jpg
 ## Key facts
 
 - **Engines per channel.** `generate.image` and `generate.video` run the Gen8 engines on their default
-  channel; `me().modelLabels` names them (today Gen8.1). Images keep up to 6 references natively, with legible
+  channel; `me().modelLabels` names them (today Gen8.2). Images keep up to 6 references natively, with legible
   text and long literal prompts; clips come **with sound**, from a first frame plus up to 6 references, with an
   optional ratio and audio reference.
 - **Presets and lengths follow the tier.** `me().qualities` lists the presets open to the account,
