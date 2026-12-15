@@ -193,6 +193,10 @@ No parameters.
            "scopes": ["read","generate","manage","publish"],
            "spendLimitUsd": null, "spentUsd": 1.36,
            "modelChannels": ["default", "next"] },
+  "styles": {
+    "image": [{ "id": "raw", "name": "Raw", "description": "…" }, { "id": "realistic", "name": "Realistic", "description": "…" }, "…"],
+    "video": [{ "id": "raw", "name": "Raw", "description": "…" }, { "id": "cinematic", "name": "Cinematic", "description": "…" }, "…"]
+  },
   "links": {
     "website": "https://www.2dai.io",
     "terms": "https://www.2dai.io/terms",

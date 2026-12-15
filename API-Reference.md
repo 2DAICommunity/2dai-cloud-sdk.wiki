@@ -404,7 +404,9 @@ interface Account {
   promptMaxChars?; promptMaxCharsNext?: { tier; max }                   // the prompt cap of the tier (1,500 → 20,000), and the tier that raises it
   links?: PlatformLinks                                                  // the 2DAI links, absolute https (SDK ≥ 3.5.0)
   studio?: StudioAccount                                                 // key with the studio scope, no policy (SDK ≥ 3.6.0)
+  styles?: { image: StyleInfo[]; video: StyleInfo[] }                    // the style ids generate.image / generate.video accept (SDK ≥ 3.8.0, server 2.16.1+)
 }
+interface StyleInfo { id; name; description }                             // pass id as `style`; 'auto' is accepted too
 interface PlatformLinks { website; terms; privacy; socials: SocialLink[] }   // https://www.2dai.io, …/terms (Terms of Use), …/privacy
 interface SocialLink { id; name; description; url }                    // telegram, x, instagram, youtube, reddit, tiktok, in the site's order
 interface QualityPreset { id; name; description; allowed; recommended }   // exported (SDK ≥ 3.7.0)
@@ -450,7 +452,7 @@ interface FolderPage   { folders: Folder[]; nextBeforeDate? }
 type CdnRef = string | { cdnId?; outputCdnId?; downloadUrl? }
 type CreationRef = string | { creationId? }
 
-type AspectRatio = '1:1'|'16:9'|'9:16'|'4:3'|'3:4'|'3:2'|'2:3'|'9:19.5'
+type AspectRatio = '1:1'|'16:9'|'21:9'|'9:16'|'4:3'|'3:4'|'3:2'|'2:3'|'9:19.5'
 ```
 
 The stats and finance payload types (`StatsOverview`, `StatsGenerations`,

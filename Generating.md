@@ -22,9 +22,9 @@ Parameters (`ImageParams`):
 |---|---|
 | `prompt` | required |
 | `imageModel` | leave it unset (`'default'`); `'next'` is kept for the next engine — see [Channels](#channels-and-engines) |
-| `style` | style id, or `'auto'` (default) |
+| `style` | a style id of `me().styles.image` (SDK ≥ 3.8.0), or `'auto'` (default: the server picks one from the prompt) |
 | `quality` | quality id, or `'auto'` (default). Every preset above `normal` is tier-gated — see [Tiers](#tiers); `me().qualities.image` lists what the account may submit and flags the recommended one (`max`) |
-| `aspectRatio` | `'1:1'`, `'16:9'`, `'9:16'`, `'4:3'`, `'3:4'`, `'3:2'`, `'2:3'`, `'9:19.5'` (phone full screen) |
+| `aspectRatio` | `'1:1'`, `'16:9'`, `'21:9'` (ultrawide), `'9:16'`, `'4:3'`, `'3:4'`, `'3:2'`, `'2:3'`, `'9:19.5'` (phone full screen) |
 | `width` / `height` | explicit dims (override `aspectRatio`) |
 | `negativePrompt` | things to avoid — optional; applied at every preset |
 | `enhanced` | rewrite the prompt with TIXI first — see [Prompt enhancement](#prompt-enhancement-tixi) |
