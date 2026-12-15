@@ -59,7 +59,8 @@ independently.
 
 ## The related MCP server
 
-If you'd rather let an agent (Claude Desktop, Cursor, Cline, Windsurf) drive
+If you'd rather let an agent (Claude, Cursor, VS Code, Codex, Gemini CLI, Cline,
+Devin Desktop — formerly Windsurf — or any other MCP app) drive
 your 2DAI account instead of scripting the SDK yourself, the same stack is
 exposed as an MCP server:
 [`2dai-mcp-server`](https://github.com/2DAICommunity/2dai-mcp-server/wiki).

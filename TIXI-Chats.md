@@ -7,8 +7,10 @@
 - **Personal keys only:** bot, community and partner keys (keys with a policy) get `KeyPolicyForbiddenError` (403
   `KEY_POLICY_FORBIDDEN`).
 - **Read and organise only:** nothing writes a message, creates or branches a chat, edits a message, or changes
-  `mode`, `nsfw`, `autoLaunch` or `pinned` (400 `UNSUPPORTED_FIELD`, nothing written). A read writes nothing: the
-  chat stays « unseen » on the web, no note is posted, nothing is settled.
+  `mode`, `nsfw`, `autoLaunch`, `thinking` or `pinned` (400 `UNSUPPORTED_FIELD`, nothing written). `thinking` is
+  Extra Thinking, set on the web: TIXI reasons before each answer in that chat, the same reasoning as a prompt that
+  starts with « tixi » in the tools. A read writes nothing: the chat stays « unseen » on the web, no note is posted,
+  nothing is settled.
 - When TIXI is switched off on the server, every route answers 503 `ASSISTANT_DISABLED`.
 
 ## List

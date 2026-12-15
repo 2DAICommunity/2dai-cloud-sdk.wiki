@@ -31,6 +31,12 @@ The whole process happens in the 2DAI dashboard:
      - `publish` — publish / unpublish to the public feed
      - `finance` — read-only wallet data; off by default, and it can never
        move funds (see [Keys & Scopes](Keys-and-Scopes#the-finance-scope))
+     - `chats` — your TIXI conversations, off by default; it works with a
+       verb: with `read` to list and read, with `manage` to organise (see
+       [TIXI chats](TIXI-Chats))
+     - `studio` — your AI Pro Studio workflows, off by default; with `read`
+       to look, `manage` to organise, `generate` to run and schedule (see
+       [Studio](Studio))
    - **Spend cap** *(optional)* — a per-key USD ceiling. Your account credit
      is always the real limit; the cap just stops one key from spending more
      than you allow.

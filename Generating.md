@@ -119,8 +119,13 @@ Every output is rated by the platform's classifier and the creation carries the 
 | `nsfwRate` | Tier | What it means for the creation |
 |---|---|---|
 | 0 / 0.6 | SFW / Suggestive | nothing changes |
-| 0.8 / 0.99 | Near-nude / Adult | **kept and charged as usual**, but masked in the owner's drive until they reveal it, excluded from public feeds and folder previews, and refused by `creations.publish` (`NSFW_NOT_PUBLISHABLE`) |
+| 0.8 / 0.99 | Near-nude / Adult NSFW | **kept and charged as usual**, but masked in the owner's drive until they reveal it, excluded from public feeds and folder previews, and refused by `creations.publish` (`NSFW_NOT_PUBLISHABLE`) |
 | 1 | Prohibited | discarded before it is stored — the generation fails with `NSFW_MAX_EXCEEDED` and nothing is charged |
+
+Who it suits: under 0.6 is safe for everyone, children included; 0.6 is suggestive, for an adult audience but safe
+for work (a real-looking woman in nightwear or getting ready for bed, a real-looking mermaid even covered, a cabaret,
+burlesque or showgirl costume; the same covered scene drawn as anime or a cartoon is 0); 0.8 and above is not safe for
+work; 1 is prohibited.
 
 A flagged result is **not an error**: the job completes and `creations.get` returns the row. Show the creation to
 your user (`creations.get(id)`, or the 2DAI cloud drive) rather than retrying.
