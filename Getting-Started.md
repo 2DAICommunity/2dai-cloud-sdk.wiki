@@ -6,7 +6,7 @@
 npm install 2dai-cloud-sdk
 ```
 
-Node 18+ (global `fetch`), server side: call the SDK from your backend, never from a browser (see
+Node 22+ (global `fetch`), server side: call the SDK from your backend, never from a browser (see
 [Troubleshooting](Troubleshooting#server-side-not-the-browser)). No other dependencies.
 
 ## 2. Get an API key

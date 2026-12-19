@@ -2,7 +2,7 @@
 
 Typed JavaScript/TypeScript client for the [2DAI](https://2dai.io) generation
 API. Generate images (up to 6 references, legible text) and video **with sound** — upload references, organise your cloud drive,
-and download results — all with an API key. Node 18+, server side (call it from your backend, never from a
+and download results — all with an API key. Node 22+, server side (call it from your backend, never from a
 browser), zero runtime dependencies.
 
 ```bash
