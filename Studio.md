@@ -40,7 +40,7 @@ const d = await client.studio.workflows.get(workflowId);
 d.workflow;     // the row: title, locked, revision, lastRunStatus, live, task, viewUrl…
 d.boxes;        // each box: boxId, block, title, boxIndex (#2), category, from, prompt (≤ 300), folderId
 d.inputs;       // the input / setting boxes a run may change, with each setting's key, type, value, options
-d.issues;       // e.g. { code: 'FOLDER_GONE', message: 'Save to folder #2: its collection was deleted — pick another.' }
+d.issues;       // e.g. { code: 'FOLDER_GONE', message: 'Save to collection #2: Collection deleted — pick another.' }
 d.task; d.activeRunId; d.recentRuns;
 ```
 
@@ -71,7 +71,7 @@ done.outputs;    // every creation the run made
 
 - **The saved graph runs.** `revision` (optional) must be the current one, else 409 `STALE_REVISION`.
 - `inputs`: only `input.*` / `setting.*` boxes and the keys of their settings (`d.inputs`), for this run only, never
-  saved. A Folder box takes another Cloud collection: `{ [boxId]: { folderId: '…' } }`.
+  saved. A Collection box takes another Cloud collection: `{ [boxId]: { folderId: '…' } }`.
 - `force: 'all'` runs every box again (no reuse); `force: [boxId, …]` regenerates those boxes.
 - **The key follows the run.** Every paid step is charged through the key that started it: its spend cap, its Usage
   row; refunds go back to it. If the key is revoked or reaches its cap during the run, the next paid step fails and
@@ -83,7 +83,7 @@ done.outputs;    // every creation the run made
   limit.
 - One live run per workflow: a second `run` throws `RunInProgressError` (409, `err.runId`), uncharged.
 - Refused before anything is charged: `CostAboveMaxError` (409, quote above `maxCostUsd`), `SpendLimitError` (402
-  `KEY_SPEND_LIMIT_REACHED`, with `headroomUsd`), `InsufficientCreditError` (402), `FolderGoneError` (409, a Save box
+  `KEY_SPEND_LIMIT_REACHED`, with `headroomUsd`), `InsufficientCreditError` (402), `FolderGoneError` (409, a Save to collection box
   files into a deleted collection: fixed in the Studio editor), 403 `BLOCK_LOCKED` (a box the tier does not open,
   with `requiredTierName`), 409 `TOO_MANY_STEPS`, `MEDIA_DAILY_LIMIT`, `RANDOM_SOURCE_EMPTY`, `INPUT_TRASHED`, 403
   `DAILY_QUOTA`, 400 `INVALID_INPUTS` / `INVALID_WORKFLOW`.
@@ -137,7 +137,7 @@ await client.studio.tasks.delete(t.taskId);
   `lastRun`.
 - `enabled` must be a real boolean (`"false"`, `0`, `null` → 400 `INVALID_SCHEDULE`).
 - Errors: 409 `TASK_EXISTS` (`taskId`), 409 `TOO_MANY_SCHEDULES`, 403 `SCHEDULES_NOT_ALLOWED_FOR_TIER`, 400
-  `INVALID_TRIGGER` (`reason: 'loop'` = a Save box writes into the watched collection), 400 `INVALID_SPEND_CAP`,
+  `INVALID_TRIGGER` (`reason: 'loop'` = a Save to collection box writes into the watched collection), 400 `INVALID_SPEND_CAP`,
   409 `FOLDER_GONE`.
 
 ## Studio folders
