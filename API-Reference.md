@@ -429,7 +429,7 @@ class ApiError { code; httpStatus; message; details; category?; termsUrl?; queue
 
 interface GenerationResult extends Creation { queueId; costUsd? }
 interface Creation {
-  creationId; prompt?; description?; toolKind?; style?; quality?; aiModel?;   // aiModel: the versioned model ('gen8.2'; older rows 'gen7.2' / 'gen8.0' / 'gen8.1'; wallpaper-resize keeps its own engine's)
+  creationId; prompt?; description?; toolKind?; style?; quality?; aiModel?;   // aiModel: the versioned model ('gen8.3'; older rows 'gen7.2' / 'gen8.0' / 'gen8.1' / 'gen8.2'; wallpaper-resize keeps its own engine's)
   videoModel?: 'default' | 'next'; imageModel?: 'default' | 'next';          // the channel the row was submitted on (SDK ≥ 2.8.0)
   videoEngine?; imageEngine?;                                                 // the engine that rendered it ('gen8') — classify history by this (SDK ≥ 3.2.0)
   cdnId?; downloadUrl?; width?; height?; isUploaded?; source?;

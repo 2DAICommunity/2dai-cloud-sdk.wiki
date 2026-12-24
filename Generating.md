@@ -34,7 +34,7 @@ Parameters (`ImageParams`):
 ### Channels and engines
 
 `generate.image` and `generate.video` run on the **default channel**, served today by the **Gen8** engines —
-`me().modelChannels` gives the engine id per channel (`'gen8'`), `me().modelLabels` its display name (`Gen8.2`).
+`me().modelChannels` gives the engine id per channel (`'gen8'`), `me().modelLabels` its display name (`Gen8.3`).
 Every rule of a channel (presets, lengths, reference caps, sound, price) follows the engine behind it, so read
 them from `me()` rather than assuming them.
 
@@ -46,7 +46,7 @@ The Gen8 image engine keeps up to **6** `refCreationIds` natively (characters, p
 recognisable), renders legible text in the picture and honours long, literal prompts — describe the scene plainly
 rather than in keyword lists, and refer to each reference by what it shows ("the singer with the red braids"), never
 by its position ("the second reference"). Each preset is priced on render time and every reference adds a
-surcharge — `costUsd` on the ticket is the truth. Finished creations are stamped `aiModel: 'gen8.2'` and
+surcharge — `costUsd` on the ticket is the truth. Finished creations are stamped `aiModel: 'gen8.3'` and
 `imageEngine: 'gen8'`.
 
 ```ts
