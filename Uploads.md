@@ -38,9 +38,10 @@ are optional (inferred when possible; without a filename the file is named after
 `upload.mp3`, …). The server reads the MIME type, never the extension.
 
 Uploads need the `generate` scope. An upload carries the file and waits for the moderation pass, so it gets at least
-3 minutes before timing out (a longer client `timeoutMs` wins), and it is never retried by the SDK. Two refusals are
-worth a retry later: 429 `UPLOAD_IN_PROGRESS` (too many uploads at once on the account, `max`) and 503 `UPLOAD_BUSY`
-(the server's upload buffer is full, retry after `retryAfterS`).
+3 minutes before timing out (a longer client `timeoutMs` wins), and it is never retried by the SDK. Three refusals are
+worth a retry later: 429 `UPLOAD_IN_PROGRESS` (too many uploads at once on the account, `max`), 503 `UPLOAD_BUSY`
+(the server's upload buffer is full, retry after `retryAfterS`) and 503 `CDN_UNAVAILABLE` (the storage service is
+briefly unreachable and nothing was stored, retry after `retryAfterS`).
 
 ## File it into a folder
 
@@ -84,6 +85,14 @@ await client.generate.imageWithRefs({
   prompt: 'wearing a wizard hat',
   refCreationIds: [up.creationId],
 });
+```
+
+An upload that only gives context to a `character-ref` (a place, an outfit, a pose) can be captioned for that:
+`sceneDescription: true` makes its generated caption describe the scene, outfit and pose instead of the pictured
+subject. Omitted, the caption is the default one.
+
+```ts
+const scene = await client.uploads.image({ path: './rooftop.jpg', sceneDescription: true });
 ```
 
 > Uploaded source files can't be published to the public feed — only your own

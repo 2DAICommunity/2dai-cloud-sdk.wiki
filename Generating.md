@@ -23,7 +23,7 @@ Parameters (`ImageParams`):
 | `prompt` | required |
 | `imageModel` | leave it unset (`'default'`); `'next'` is kept for the next engine — see [Channels](#channels-and-engines) |
 | `style` | a style id of `me().styles.image` (SDK ≥ 3.8.0), or `'auto'` (default: the server picks one from the prompt) |
-| `quality` | quality id, or `'auto'` (default). Every preset above `normal` is tier-gated — see [Tiers](#tiers); `me().qualities.image` lists what the account may submit and flags the recommended one (`max`) |
+| `quality` | quality id (see [Presets](#presets)), or `'auto'` (default). Every preset above `normal` is tier-gated — see [Tiers](#tiers); `me().qualities.image` lists what the account may submit and flags the recommended one (`max`) |
 | `aspectRatio` | `'1:1'`, `'16:9'`, `'21:9'` (ultrawide), `'9:16'`, `'4:3'`, `'3:4'`, `'3:2'`, `'2:3'`, `'9:19.5'` (phone full screen) |
 | `width` / `height` | explicit dims (override `aspectRatio`) |
 | `negativePrompt` | things to avoid — optional; applied at every preset |
@@ -57,6 +57,22 @@ const poster = await client.generate.image({
   aspectRatio: '2:3',
 });
 ```
+
+### Presets
+
+The same six preset ids serve images and video. Their descriptions come from `me().qualities` (`description`), which
+stays the reference; at the time of writing:
+
+| Preset | Images | Video |
+|---|---|---|
+| `fast` | Quickest render — for drafts, layout tests and cheap iterations | Quickest render with sound — for testing scenario and camera ideas |
+| `normal` | Standard resolution — social posts and moodboards | Standard clip for previews and social drafts |
+| `high` | Higher resolution than Normal — more detail, longer render | **Recommended** · cleaner motion and clean sound — the best balance of detail and render time |
+| `max` | **Recommended** · clean, detailed images finished with a model upscale — the best balance of quality and price | Sharper frames and finer detail, finished with a model upscale — longer render |
+| `ultra` | More sampling steps than Max, then a model upscale — cleaner edges and textures for prints | More sampling steps than Max, then a model upscale — sharp frames with cleaner motion, slower render |
+| `ultimate` | Highest resolution and the most detail available, finished with a model upscale — for final masters | Highest resolution and the most detail available, finished with a model upscale — final masters, longest wait |
+
+`max`, `ultra` and `ultimate` render in two passes on both images and video: the render, then a model upscale.
 
 ### Tiers
 
@@ -109,23 +125,28 @@ the style's guidance only exists through that rewrite (see [Video](#video)).
 ### Aspect ratios
 
 The `aspectRatio` sugar maps to sensible ~1MP dimensions (all multiples of 16).
-Pass explicit `width`/`height` if you need exact control.
+Pass explicit `width`/`height` for any other ratio. On the Gen8 image engine they set the shape only: the preset
+decides the output resolution.
 
 ## Content rating
 
 Every output is rated by the platform's classifier and the creation carries the result:
-`nsfwRate` (one of 0, 0.6, 0.8, 0.99, 1) and `nsfwFlagged` (true from 0.8 up).
+`nsfwRate` (one of 0, 0.4, 0.6, 0.8, 0.99, 1) and `nsfwFlagged` (true from 0.8 up). An older creation may carry another
+value under 0.8 (an earlier classifier).
 
 | `nsfwRate` | Tier | What it means for the creation |
 |---|---|---|
-| 0 / 0.6 | SFW / Suggestive | nothing changes |
+| 0 / 0.4 / 0.6 | SFW / SFW 13+ / Suggestive | nothing changes |
 | 0.8 / 0.99 | Near-nude / Adult NSFW | **kept and charged as usual**, but masked in the owner's drive until they reveal it, excluded from public feeds and folder previews, and refused by `creations.publish` (`NSFW_NOT_PUBLISHABLE`) |
 | 1 | Prohibited | discarded before it is stored — the generation fails with `NSFW_MAX_EXCEEDED` and nothing is charged |
 
-Who it suits: under 0.6 is safe for everyone, children included; 0.6 is suggestive, for an adult audience but safe
-for work (a real-looking woman in nightwear or getting ready for bed, a real-looking mermaid even covered, a cabaret,
-burlesque or showgirl costume; the same covered scene drawn as anime or a cartoon is 0); 0.8 and above is not safe for
-work; 1 is prohibited.
+Who it suits: 0 (SFW) is safe for everyone, children of 12 and under included; 0.4 (SFW 13+) is safe for teens and
+up (a little more skin
+with nothing sexy, a kiss, men's swimwear, a horror image, a realistic firearm held but not pointed, a fight with no
+injury, alcohol or smoking; a drawing is rated like a photo); 0.6 is suggestive, for an adult audience but safe for work
+(women's swimwear, lingerie, a real-looking woman in nightwear or getting ready for bed, a real-looking mermaid even
+covered, a cabaret, burlesque or showgirl costume; the same covered scene drawn as anime or a cartoon is 0); 0.8 and
+above is not safe for work; 1 is prohibited. Blood or a wound is always 1.
 
 A flagged result is **not an error**: the job completes and `creations.get` returns the row. Show the creation to
 your user (`creations.get(id)`, or the 2DAI cloud drive) rather than retrying.
@@ -253,7 +274,8 @@ await client.download(clip, { savePath: './landing' }); // → ./landing.mp4
 **Lengths.** `duration` is in exact seconds: one `value` of `me().videoDurations` (1, 5, 8, 10, 12, 15, 17 or 20,
 opened by tier — see [Tiers](#tiers)); omitted, the server uses `me().defaultVideoDuration` (5 s). Any other length
 — the retired 6 / 7 s included — is a 400 `INVALID_DURATION` (`DurationError`, `allowed` lists the lengths),
-uncharged. Clips render at the length asked at 24 fps; `duration` on the creation is measured on the file, up to
+uncharged. Clips render at the length asked, at 24 fps (48 fps on `max`, `ultra` and `ultimate`, whose second pass doubles
+the frames: each preset says its rate in `me().qualities.video[].outputFps`); `duration` on the creation is measured on the file, up to
 about 0.25 s longer (a 1 s clip runs about 1.6 s and carries almost no sound). Video opens at **Explorer**; below it
 the submit is a 403 `TOOL_NOT_ALLOWED_FOR_TIER`, uncharged.
 
@@ -279,7 +301,8 @@ const scored = await client.generate.video({
 });
 ```
 
-`frameInterpolation` is deprecated and no longer sent (since 3.3.1): clips come out at the engine's native 24 fps.
+`frameInterpolation` is deprecated and no longer sent (since 3.3.1): the preset decides the frame rate (24 fps, 48 fps on
+`max`, `ultra` and `ultimate`).
 
 **Styles and TIXI.** Every video style except `'raw'` (and `'auto'`) runs TIXI on
 your prompt — the style's guidance only exists through that rewrite, so it cannot

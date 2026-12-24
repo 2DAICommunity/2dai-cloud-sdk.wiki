@@ -3,10 +3,33 @@
 `client.cdn` fetches the actual bytes of a creation — image **or** video —
 authenticating with your key, so it works for private creations too (needs the
 `read` scope). Every method accepts a CDN id, a `Creation`, a `QueueState`, or a
-generation result. When the file store is busy the CDN answers 503 with a
-`Retry-After` (about 30 s); downloads are idempotent, so the SDK retries them by
-itself and honours `Retry-After`, capped at 15 s per wait. If it is still busy
-after the retries, the error's `code` is `MEMORY_BUSY` (SDK ≥ 3.1.0).
+generation result.
+
+## Busy answers and retries
+
+A download is a GET, so the SDK retries it by itself on a 429, a 5xx or a network error: up to `maxRetries` more
+attempts (default 2, so 3 in all), each waiting the server's `Retry-After`, capped at 15 s, or a short backoff when
+there is none. Two 503s are expected and pass with that wait:
+
+| What happened | `Retry-After` | What the SDK throws if it still fails after the retries |
+|---|---|---|
+| The file store is busy | about 30 s | `ApiError`, `code` `MEMORY_BUSY` (SDK ≥ 3.1.0) |
+| A watermark could not be applied this time (a watermarked download, such as `watermark: true`, image or video) | 10 s | `ApiError`, `httpStatus` 503, `code` `WATERMARK_BUSY` (SDK ≥ 3.8.3; older versions put the server's sentence in `code`: « Video watermark failed, retry shortly » or « Image watermark failed, retry shortly »), `details.details.retryAfterS` 10 |
+
+The unwatermarked file is never sent in place of a watermarked one. After a 503 that survived the retries, wait a
+little and fetch again; the creation itself is fine and nothing was charged.
+
+```ts
+import { ApiError } from '2dai-cloud-sdk';
+
+try {
+  await client.cdn.download(gen, { watermark: true, savePath: './share' });
+} catch (err) {
+  if (err instanceof ApiError && (err.code === 'WATERMARK_BUSY' || err.code === 'MEMORY_BUSY')) {
+    // the SDK already waited and retried: try again a little later
+  } else throw err;
+}
+```
 
 ## Save to disk (Node)
 
@@ -77,7 +100,8 @@ const asset = await client.cdn.fetch(gen, ctrl.signal); // still valid
 
 `watermark: true` (`?watermark=1`) overlays the 2DAI watermark on the returned bytes, bottom right: on an image,
 or on every frame of a video. It composes with the resize options and with `savePath`; an audio file is served as
-is.
+is. When the watermark cannot be applied right now the answer is a 503 the SDK retries (see
+[Busy answers and retries](#busy-answers-and-retries)).
 
 ```ts
 const marked = await client.cdn.fetch(gen, { watermark: true, maxSide: 1024 });

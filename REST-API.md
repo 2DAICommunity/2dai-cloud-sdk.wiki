@@ -156,15 +156,15 @@ No parameters.
 
 ```json
 {
-  "userId": "0029e8ae…",
-  "username": "2DAI",
-  "creditUsd": 99855.65,
+  "userId": "…",
+  "username": "your-name",
+  "creditUsd": 42.5,
   "tier": "tier5",
   "canDisableWatermark": true,
   "quality": { "ultraImage": true, "ultraVideo": true, "ultimateImage": true, "ultimateVideo": true },
   "qualities": {
     "image": [ { "id": "max", "name": "Max", "description": "Recommended · …", "allowed": true, "recommended": true }, … ],
-    "video": [ { "id": "high", "name": "High", "description": "Recommended · 0.4 MP at 20 steps · …", "allowed": true, "recommended": true }, … ],
+    "video": [ { "id": "high", "name": "High", "description": "Recommended · Cleaner motion and clean sound — the best balance of detail and render time.", "outputFps": 24, "allowed": true, "recommended": true }, … ],
     "videoNext": [],
     "imageNext": []
   },
@@ -189,7 +189,7 @@ No parameters.
                "next": null }
   },
   "promptMaxChars": 20000,
-  "key": { "keyId": "5zmvg7rj", "label": "E2E Tests",
+  "key": { "keyId": "a1b2c3d4", "label": "CI renderer",
            "scopes": ["read","generate","manage","publish"],
            "spendLimitUsd": null, "spentUsd": 1.36,
            "modelChannels": ["default", "next"] },
@@ -231,7 +231,7 @@ same idea. `modelChannels` names the engine behind each channel and `modelLabels
 its display name. `channels` (server 2.9.0) describes each channel's engine in one place: the same presets and
 lengths as the flat keys, plus what the flat keys do not say — `refs.max` (it counts the first frame when
 `firstFrame` is true: 7 on Gen8 video = the first frame plus up to 6 `refCreationIds`), `audio`, `aspectRatios`,
-`outputFps`, `negativePrompt`, and `allowed` (tier gate, key channel policy and engine access resolved); `null` = the
+`outputFps` (the single-pass rate; each video preset also carries its own `outputFps`, 24 or 48), `negativePrompt`, and `allowed` (tier gate, key channel policy and engine access resolved); `null` = the
 channel is closed. Every flat key stays, with its value. The `next` keys (`qualities.videoNext` / `imageNext`,
 `videoDurationsNext`, `defaultVideoDurationNext`, `canUseImageNext`) describe the
 channel kept for the next engine. The next channel closed on 2026-11-11, so they are
@@ -286,9 +286,9 @@ uploaded MP3) opens with video, at Explorer.
 | `prompt` | ✅ | string | — | non-empty, ≤ `promptMaxChars` of the account (tier ladder 1,500 → 20,000) — `PROMPT_TOO_LONG` otherwise |
 | `imageModel` | | string | `default` | leave it out. `next` is kept for the next engine (see [above](#engines-channels-and-tiers)) |
 | `style` | | string | `auto` | `auto` lets the server pick; `raw` disables styling |
-| `quality` | | string | `auto` | `fast`, `normal`, `high`, `max`, `ultra`, `ultimate` — every preset above `normal` is tier-gated (see the tier table) — `auto` picks by tier: Guest `normal`, Explorer `high`, Holder and up a weighted draw over `max` / `ultra` / `ultimate` (3 / 2 / 1) limited to what your tier allows. Recommended: `max`; `ultimate` for the highest resolution. Priced on render time |
+| `quality` | | string | `auto` | `fast`, `normal`, `high`, `max`, `ultra`, `ultimate` — every preset above `normal` is tier-gated (see the tier table) — `auto` picks by tier: Guest `normal`, Explorer `high`, Holder and up a weighted draw over `max` / `ultra` / `ultimate` (3 / 2 / 1) limited to what your tier allows. Recommended: `max`; `ultimate` for the highest resolution. `max`, `ultra` and `ultimate` finish with a model upscale (two passes). Priced on render time; each preset's `description` is in `qualities.image` of `GET /v1/me` |
 | `aspectRatio` | | string | — | `auto` (the server picks the ratio from the prompt) or a preset: `1:1`, `3:2`, `4:3`, `16:9`, `21:9`, `2:3`, `3:4`, `9:16`, `9:19.5`. Explicit `width` / `height` win |
-| `width` / `height` | | number | 1024 | clamped 1–8192 |
+| `width` / `height` | | number | 1024 | clamped 1–8192; they set the shape, the preset decides the output resolution |
 | `negativePrompt` | | string | — | ≤ `promptMaxChars` of the account; optional — applied at every preset |
 | `enhanced` | | boolean | `false` | rewrite the prompt with TIXI (the 2DAI prompt agent) before generating; ~2 s, no extra credit. Your text stays in `prompt`, the rewrite lands in `finalPrompt` |
 | `allowNSFW` | | boolean | `false` | requires the tier that permits it |
@@ -395,13 +395,13 @@ as the studio's tool. Endpoint-specific errors: `400 INPUT_CREATION_REQUIRED`,
 | `prompt` | | string | auto | with `style: "raw"`, the scenario — opening frame, shots in order, the sound you expect. Empty on `raw` or `auto`: the clip runs the **Action** style, exactly as if you had sent `style: "action"` (TIXI writes the brief from the first frame); empty on another style: that style's own motion line |
 | `enhanced` | | boolean | `false` | with `style: "raw"`, TIXI writes the full brief (shots, pictures, sound) from the prompt; a prompt starting with `tixi ` adds a thinking pass. Every other style (and `auto`) runs TIXI anyway and cannot switch it off. No extra credit |
 | `style` | | string | `auto` | motion styles |
-| `quality` | | string | `auto` | a preset `qualities.video` allows (see the tier table). `auto` takes `high` when the tier allows it, otherwise the best of `normal` / `fast`, and never `ultra` / `ultimate`. Recommended: `high` |
+| `quality` | | string | `auto` | a preset `qualities.video` allows (see the tier table). `auto` takes `high` when the tier allows it, otherwise the best of `normal` / `fast`, and never `ultra` / `ultimate`. Recommended: `high`. `max`, `ultra` and `ultimate` finish with a model upscale (two passes) |
 | `duration` | | number | `5` | exact seconds: one of `videoDurations` from `GET /v1/me` (1, 5, 8, 10, 12, 15, 17, 20, opened by tier); any other value — the retired `6` / `7` / `6.5` / `7.5` included — is a `400 INVALID_DURATION` with `allowed`, uncharged. 5 s is recommended. The clip renders at the length asked, at 24 fps, with sound (almost none at 1 s); the creation's measured `duration` runs up to about 0.25 s longer (a 1 s clip about 1.6 s) |
 | `inputCreationIds` | | string[] | — | the references after the first frame (characters, props, places): with `inputCreationId`, up to 6 more; alone, the first frame then up to 6 (7 in all). Each one past the first frame adds 5 % of the price; `400 TOO_MANY_REFS` above the cap (the SDK sends its `refCreationIds` here) |
 | `aspectRatio` | | string | `auto` | `auto` keeps the first frame's ratio, or `1:1`, `3:2`, `4:3`, `16:9`, `21:9`, `2:3`, `3:4`, `9:16`, `9:19.5` |
 | `audioCreationId` | | string | — | one of your uploaded MP3s (`POST /v1/uploads`) as the audio reference; counts as one more reference for the price. `400 INVALID_AUDIO_REF` when the creation is not an audio file, `404 CREATION_NOT_FOUND` when it is not yours |
 | `audioUse` | | string | `music` | `music` = soundtrack / sound design · `voice` = a voice sample the speaking character follows |
-| `frameInterpolation` | | boolean | `false` | deprecated, ignored — clips render at the engine's native 24 fps |
+| `frameInterpolation` | | boolean | `false` | deprecated, ignored — the preset sets the frame rate (24 fps, 48 on `max` / `ultra` / `ultimate`) |
 | `allowNSFW`, `clientToken` | | | as above |
 
 The price follows the render time, which grows faster than the length (8 s ≈ 1.7–2.2×, 10 s ≈ 2.2–3.4×, 20 s ≈
@@ -479,7 +479,7 @@ Both credit errors fire **before** any charge.
   "queueId": "…", "status": "completed", "quality": "max", "imageModel": "default", "imageEngine": "gen8",
   "costUsd": 0.17, "creationId": "…", "outputCdnId": "…", "downloadUrl": "/cdn/file/…",
   "createdAt": "…", "startedAt": "…", "completedAt": "…",
-  "creation": { "_id": "…", "outputCdnId": "…", "outputWidth": 832, "outputHeight": 1216, "mediaKind": "image", "downloadUrl": "/cdn/file/…", "…": "…" }
+  "creation": { "id": "…", "outputCdnId": "…", "outputWidth": 832, "outputHeight": 1216, "mediaKind": "image", "downloadUrl": "/cdn/file/…", "…": "…" }
 }
 ```
 
@@ -512,7 +512,8 @@ counted once.
 
 `items` are the `GET /v1/queue/:queueId` bodies, in the order asked; `missing` lists the ids that are unknown or not
 yours. `400 QUEUE_IDS_REQUIRED` (no id), `400 { "error": "TOO_MANY_QUEUE_IDS", "max": 50, "got": … }`,
-`400 { "error": "INVALID_QUEUE_ID", "queueId": "…" }`.
+`400 { "error": "INVALID_QUEUE_ID", "queueId": "…" }`; `503 DB_UNAVAILABLE` when the rows cannot be read right now
+(never reported as `missing`): poll again.
 
 ### `POST /v1/queue/:queueId/cancel` — scope `generate`
 
@@ -526,8 +527,8 @@ queue slot released:
 Once a worker has picked the job up there is no abort hook:
 `409 { "error": "NOT_PENDING", "status": "processing" }` with the current
 status. The race is benign — either you cancelled in time and were refunded,
-or the generation completes and you keep it. `404 QUEUE_ITEM_NOT_FOUND` for
-unknown ids, `403` when the item isn't yours.
+or the generation completes and you keep it. `400 INVALID_QUEUE_ID` for a malformed id,
+`404 QUEUE_ITEM_NOT_FOUND` for an unknown one, `403 NOT_OWNER` when the item isn't yours.
 
 ---
 
@@ -725,7 +726,11 @@ Notable errors: `400 NO_FILE`, `400 INVALID_MIME`, `403 UPLOAD_NOT_ALLOWED_FOR_T
 `403 VIDEOS_NOT_ALLOWED`, `403 AUDIO_NOT_ALLOWED`, `400 AUDIO_TOO_LONG { maxSeconds }`,
 `403 NSFW_REJECTED { nsfwRate, message, category?, termsUrl }`, `403 INVALID_FOLDER`,
 `413 FILE_TOO_LARGE`, `413 STORAGE_QUOTA_EXCEEDED`, `409 DUPLICATE_IN_FOLDER`
-(identical bytes already in that folder), `429 UPLOAD_IN_PROGRESS`.
+(identical bytes already in that folder), `400 INVALID_MEDIA` (a file the platform cannot read), `400 PROTECTED_MEDIA`
+(a DRM-protected video), `429 UPLOAD_IN_PROGRESS` (too many uploads at once on the account, `max`),
+`503 UPLOAD_BUSY` (the server's upload buffer is full: retry after `retryAfterS`, also sent as `Retry-After`),
+`503 CDN_UNAVAILABLE` (the storage service is briefly unreachable and nothing was stored: retry after `retryAfterS`,
+also sent as `Retry-After`).
 
 ### `GET /v1/uploads/check-duplicate` — scope `read`
 
@@ -944,10 +949,15 @@ curl -L "https://api.2dai.io/cdn/file/<id>?s=512" \
 ```
 
 Publicly-shared creations serve without auth; everything else requires the key
-that owns them. `404` for unknown ids, `403` when the key may not see that file,
-`503` with a `Retry-After` header (about 30 s) when the file store is busy
-(body `{"error":"Memory budget reached, retry shortly"}`; the SDK reports it as
-`MEMORY_BUSY`) — wait that long and retry.
+that owns them. `404` for unknown ids, `403` when the key may not see that file. Two `503`s are transient — wait the
+`Retry-After` delay and retry:
+
+- the file store is busy: `Retry-After` about 30 s, body `{"error":"Memory budget reached, retry shortly"}` (the
+  SDK reports it as `MEMORY_BUSY`);
+- the watermark could not be applied this time: `Retry-After: 10`, `Cache-Control: no-store`, body
+  `{"error":"Video watermark failed, retry shortly","details":{"retryAfterS":10}}` on a video, `"Image watermark
+  failed, retry shortly"` on an image or a frame (the SDK reports both as `WATERMARK_BUSY`, from 3.8.3). The
+  unwatermarked file is never sent in its place.
 
 ---
 

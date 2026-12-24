@@ -20,8 +20,9 @@
   `STUDIO_NOT_ALLOWED_FOR_TIER` (`TierError`). `runs.get` / `runs.list` / `runs.cancel` still answer, with `gate`.
 - The Terms of Use never block a key. Scheduled tasks still skip their slots while the account's Terms are behind
   (`lastSkip.reason: 'account'`).
-- `me().studio` (a key with `studio` and no policy): `available`, `gate`, `workflows`, `maxWorkflows`,
-  `maxToolsPerWorkflow`, `canUseTasks`, `tasks`, `activeTasks`, `maxTasks`, `liveRuns`.
+- `me().studio` (a key with `studio` and no policy): `available`, `gate`, `workflows`, `trashedWorkflows`,
+  `maxWorkflows`, `maxToolsPerWorkflow`, `canUseTasks`, `tasks`, `activeTasks`, `maxTasks`, `liveRuns` (counts are
+  `null` when the server could not read them).
 
 ## Workflows
 

@@ -94,7 +94,7 @@ interface VideoParams {
   audioCreationId?: string;      // an uploaded MP3 (uploads.audio) as the audio reference — counts as one more reference
   audioUse?: 'music' | 'voice';  // soundtrack / sound design (default) · a voice sample the speaking character follows
   quality?; style?; enhanced?; allowNSFW?; clientToken?;   // quality: an allowed id of me().qualities.video · enhanced: TIXI on style 'raw' (other styles always run TIXI) · empty prompt on 'raw' / 'auto': runs the 'action' style
-  frameInterpolation?;           // @deprecated (3.2.0), not sent since 3.3.1: clips render at the engine's native 24 fps
+  frameInterpolation?;           // @deprecated (3.2.0), not sent since 3.3.1: the preset sets the frame rate (24 fps, 48 on max / ultra / ultimate)
 }
 ```
 
@@ -263,6 +263,7 @@ interface UploadInput {
   croppedFromCreationId?;   // record as a CROP of a creation you own   ─┐ mutually
   erasedFromCreationId?;    // record as an ERASE edit                  ─┘ exclusive
   targetFolderId?;          // file the upload into this folder (writable only)
+  sceneDescription?: boolean;   // caption the scene, outfit and pose rather than the pictured subject (a context image for character-ref)
   signal?;
 }
 interface DuplicateCheck { duplicate: boolean; existingCreationId: string | null; folderId: string | null }
@@ -385,7 +386,9 @@ those axes specifically and may crop. `watermark: true` overlays the 2DAI waterm
 are rounded to whole pixels. `fetch` / `toBlob` / `toDataUrl` still accept a bare
 `AbortSignal` as their second argument, so pre-transform code keeps working; pass
 `{ …transform, signal }` to combine the two. `download` composes the same way —
-`savePath` plus a transform writes a resized file.
+`savePath` plus a transform writes a resized file. Every download is a GET, retried on 429 / 5xx like any read (a
+busy file store, a watermark that could not be applied this time — see
+[Downloading](Downloading#busy-answers-and-retries)).
 
 ## Core types
 
@@ -394,10 +397,10 @@ interface Account {
   userId; username?; creditUsd; tier; canDisableWatermark?; key: KeyContext;
   quality?: { ultraImage; ultraVideo; ultimateImage; ultimateVideo };   // tier-gated caps on the default channel's ladder (SDK ≥ 2.5.4)
   qualities?: { image: QualityPreset[]; video: QualityPreset[]; videoNext?: QualityPreset[]; imageNext?: QualityPreset[] };   // per channel, the presets of its engine with `allowed` + `recommended`; *Next empty while next is closed
-  videoDurations?: { value; label; locked; recommended? }[]; defaultVideoDuration?  // exact seconds, tier lock resolved; default 5 s
+  videoDurations?: VideoDurationOption[]; defaultVideoDuration?          // VideoDurationOption { value; label; locked; recommended? }: exact seconds, tier lock resolved; default 5 s
   canUseVideo?;                                                          // video open to the tier (from Explorer)
   canUseImageNext?;                                                      // the image next channel open to the tier and the key (SDK ≥ 2.8.0)
-  videoDurationsNext?: { value; label; locked; recommended? }[]; defaultVideoDurationNext?   // the next channel; [] / absent while closed
+  videoDurationsNext?: VideoDurationOption[]; defaultVideoDurationNext?  // the next channel; [] / absent while closed
   modelChannels?: { video: { default; next }; image: { default; next } }  // engine id behind each channel ('gen8'), null = closed
   modelLabels?: { video: { default; next }; image: { default; next } }    // ModelLabel { engine; family; label } per channel, null = closed (SDK ≥ 3.2.0)
   channels?: { video: { default: AccountVideoChannel | null; next }; image: { default: AccountImageChannel | null; next } }   // what the engine behind each channel takes, null = closed (SDK ≥ 3.4.0, server 2.9.0); the flat keys above carry the same arrays
@@ -406,14 +409,15 @@ interface Account {
   studio?: StudioAccount                                                 // key with the studio scope, no policy (SDK ≥ 3.6.0)
   styles?: { image: StyleInfo[]; video: StyleInfo[] }                    // the style ids generate.image / generate.video accept (SDK ≥ 3.8.0, server 2.16.1+)
 }
-interface StyleInfo { id; name; description }                             // pass id as `style`; 'auto' is accepted too
+interface StyleInfo { id; name; description }                             // pass id as `style`; 'auto' is accepted too · exported since 3.8.3 (before: NonNullable<Account['styles']>['image'][number])
 interface PlatformLinks { website; terms; privacy; socials: SocialLink[] }   // https://www.2dai.io, …/terms (Terms of Use), …/privacy
 interface SocialLink { id; name; description; url }                    // telegram, x, instagram, youtube, reddit, tiktok, in the site's order
-interface QualityPreset { id; name; description; allowed; recommended }   // exported (SDK ≥ 3.7.0)
-interface AccountImageChannel { engine; family; label; displayName?; allowed; qualities: QualityPreset[];
-  refs: { max; firstFrame? }; negativePrompt; traits? }                 // Gen8 images: refs.max 6
-interface AccountVideoChannel extends AccountImageChannel { durations: { value; label; locked; recommended? }[]; defaultDuration;
-  audio: { output; reference; uses: ('music'|'voice')[] }; aspectRatios; outputFps }   // Gen8 video: refs { max: 7, firstFrame: true } = the first frame + up to 6 refCreationIds, sound, 24 fps
+interface QualityPreset { id; name; description; outputFps?; allowed; recommended }   // exported (SDK ≥ 3.7.0) · outputFps: video presets only, 24 or 48 (SDK ≥ 3.8.3)
+interface AccountChannelBase { engine; family; label; displayName?; allowed; qualities: QualityPreset[];
+  refs: { max; firstFrame? }; negativePrompt; traits? }
+interface AccountImageChannel extends AccountChannelBase {}            // Gen8 images: refs.max 6
+interface AccountVideoChannel extends AccountChannelBase { durations: VideoDurationOption[]; defaultDuration;
+  audio: { output; reference; uses: ('music'|'voice')[] }; aspectRatios; outputFps }   // Gen8 video: refs { max: 7, firstFrame: true } = the first frame + up to 6 refCreationIds, sound, 24 fps (48 on max / ultra / ultimate: QualityPreset.outputFps)
 interface KeyContext { keyId; label; scopes: Scope[]; spendLimitUsd: number|null; spentUsd; modelChannels?: ('default'|'next')[];
   maxQuality?; maxVideoQuality?; maxVideoDurationSec? }   // modelChannels: the channels this key's policy may submit to (absent = every channel); the max* ceilings of a key policy (SDK ≥ 3.2.0; maxVideoQuality is high at most for a bot key and for the Telegram bots): above them 403 KEY_POLICY_QUALITY / KEY_POLICY_DURATION, while 'auto' and similar are brought under them
 type Scope = 'read' | 'generate' | 'manage' | 'publish' | 'finance' | 'chats' | 'studio'

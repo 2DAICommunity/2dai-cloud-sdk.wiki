@@ -8,7 +8,7 @@ server response:
 | Code | Meaning | Fix |
 |---|---|---|
 | `MISSING_API_KEY` | `new Client({...})` without an `apiKey` | Pass your `2dai_sk_…` key |
-| `NO_FETCH` | No global `fetch` in this runtime | Node ≥18, or pass `fetch` in `ClientOptions` |
+| `NO_FETCH` | No global `fetch` in this runtime | Node 22+, or pass `fetch` in `ClientOptions` |
 | `NETWORK_ERROR` | The request never reached the API (DNS, offline, TLS) | Check connectivity / `baseUrl` |
 | `TIMEOUT` | One HTTP call exceeded `timeoutMs` (default 60 s) | Raise `timeoutMs`, check network |
 | `ABORTED` | Your `AbortSignal` fired mid-request | Expected — you cancelled |
@@ -46,6 +46,8 @@ Server-side codes (`INSUFFICIENT_CREDIT`, `KEY_SPEND_LIMIT_REACHED`,
   read until its own deadline (SDK ≥ 3.7.0), so a 429 or an API restart while a job renders is not an error.
 - A `RateLimitError` that survives the retries means sustained pressure —
   space out your calls. An empty 429 (`HTTP_429`) is the IP throttle: it lasts a fixed time (from 15 minutes).
+- A download that still answers 503 after the retries (the file store is busy, or a watermark could not be applied
+  this time) is transient: wait a little and fetch again (see [Downloading](Downloading#busy-answers-and-retries)).
 - `creations.list` returns at most **100 rows** per call (`limit` clamped to
   1..100, default 20). Page with the cursor:
 

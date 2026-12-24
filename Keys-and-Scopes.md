@@ -11,9 +11,9 @@ to **20 active keys**.
 
 | Scope | Unlocks |
 |---|---|
-| `read` | `me()`, `creations.list/random/feed/get`, `queue.get/waitFor`, `folders.list`, `folders.groups.list`, `artisticStyles.list`, `uploads.checkDuplicate`, `stats.*`, `finance.tokenPrice/tiers`, all `cdn.*` downloads |
+| `read` | `me()`, `creations.list/random/feed/get`, `queue.get/getMany/waitFor`, `folders.list`, `folders.groups.list`, `artisticStyles.list`, `uploads.checkDuplicate`, `stats.*`, `finance.tokenPrice/tiers`, all `cdn.*` downloads |
 | `generate` | `generate.*` (image / refs / artistic style / wallpaper / video / similar), `uploads.image` / `uploads.audio`, `queue.cancel`, `creations.explainNsfw/scoreFaceRef/scoreCharacterRef` (their first, uncached call burns an LLM pass) — waiting for a generation (`wait: true`, the default) reads the queue, so it needs `read` too |
-| `manage` | `creations.move/trash/restore/delete/clone/like/flagNsfw/reorder/batch`, `folders.create/update/delete`, `folders.groups.create/rename/remove` |
+| `manage` | `creations.move/trash/restore/delete/clone/like/flagNsfw/reorder/batch`, `folders.create/update/delete`, `folders.groups.create/rename/update/remove` |
 | `publish` | `creations.publish/unpublish` |
 | `finance` | `finance.wallet/tier/lock/transactions/balanceHistory/creditHistory/creditSources` — read-only wallet data, **off by default** (see below) |
 | `chats` + `read` | `chats.list/get`, `chats.folders.list` — your TIXI conversations, **off by default** ([TIXI chats](TIXI-Chats)) |

@@ -57,9 +57,10 @@ await client.download(gen, { savePath: './fox' }); // → ./fox.jpg
   channel; `me().modelLabels` names them (today Gen8.2). Images keep up to 6 references natively, with legible
   text and long literal prompts; clips come **with sound**, from a first frame plus up to 6 references, with an
   optional ratio and audio reference.
-- **Presets and lengths follow the tier.** `me().qualities` lists the presets open to the account,
-  `me().videoDurations` the lengths in exact seconds (1, 5, 8, 10, 12, 15, 17, 20, opened by tier). Video opens at
-  Explorer. See [Generating](Generating#tiers).
+- **Presets and lengths follow the tier.** The presets are `fast`, `normal`, `high`, `max`, `ultra` and
+  `ultimate`, the same ids for images and video (`max`, `ultra` and `ultimate` finish with a model upscale).
+  `me().qualities` lists the presets open to the account, `me().videoDurations` the lengths in exact seconds (1, 5,
+  8, 10, 12, 15, 17, 20, opened by tier). Video opens at Explorer. See [Generating](Generating#presets).
 - **`next` is kept for the next engine.** The next channel closed on 2026-11-11: it answers 400
   `VIDEO_MODEL_UNAVAILABLE` / `IMAGE_MODEL_UNAVAILABLE`, uncharged, until an engine opens it (see
   `me().modelChannels`). Leave `videoModel` / `imageModel` unset.
