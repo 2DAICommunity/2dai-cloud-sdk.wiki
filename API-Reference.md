@@ -44,7 +44,7 @@ generate.similar(ref: CreationRef, opts?: SimilarOptions): Promise<GenerationRes
 ```
 
 `SubmitOptions`: `{ wait? (default true), intervalMs? (default 2000),
-timeoutMs? (default 300000; 1200000 for a video job, 3.2.0), signal? }` — same defaults for `WaitOptions`.
+timeoutMs? (default 900000; 3600000 for a video job, 3.9.0), signal? }` — same defaults for `WaitOptions`.
 
 Scopes: every submit needs `generate`; waiting reads `GET /v1/queue/:id` and `GET /v1/creations/:id`, so
 `wait: true` needs `read` too. A submit is never retried. While waiting, a status read that fails for a moment
@@ -344,7 +344,7 @@ studio.runs.quote(workflowId, { inputs?, force?, signal? }?): Promise<StudioQuot
 studio.runs.run(workflowId, { inputs?, force?, revision?, maxCostUsd?, signal? }?): Promise<StudioRun>
 studio.runs.get(runId, signal?): Promise<{ run: StudioRun, gate }>
 studio.runs.list({ workflowId?, active?, limit?, before?, signal? }?): Promise<{ runs, gate }>
-studio.runs.waitFor(runId, { intervalMs?, timeoutMs?, signal? }?): Promise<StudioRun>   // default 3 s / 30 min; a read that fails for a moment is read again
+studio.runs.waitFor(runId, { intervalMs?, timeoutMs?, signal? }?): Promise<StudioRun>   // default 3 s / 60 min (3.9.0); a read that fails for a moment is read again
 studio.runs.cancel(runId, signal?): Promise<StudioRun>
 studio.runs.resume(runId, { maxCostUsd?, signal? }?): Promise<StudioRun>
 

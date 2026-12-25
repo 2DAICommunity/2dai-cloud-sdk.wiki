@@ -281,7 +281,7 @@ the submit is a 403 `TOOL_NOT_ALLOWED_FOR_TIER`, uncharged.
 
 **Price** follows the render time, which grows faster than the length (8 s ≈ 1.7–2.2×, 10 s ≈ 2.2–3.4×, 20 s ≈
 6–12× the 5 s price, higher presets at the top of each range), +5 % per reference after the first frame, the audio
-reference included. `costUsd` on the ticket is the truth. Clips render for minutes: the SDK waits up to 20 minutes
+reference included. `costUsd` on the ticket is the truth. Clips render for minutes: the SDK waits up to 60 minutes
 on a video (`timeoutMs` overrides it), or pass `{ wait: false }` and collect the ticket. A `TimeoutError` never
 cancels the job — collect it with `queue.waitFor(queueId)` rather than submitting again.
 
